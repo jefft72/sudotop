@@ -30,12 +30,12 @@ function fmtVal(k: SeriesKey, v: number | null): string {
 }
 const isPct = (k: SeriesKey) => k === "gpu" || k === "cpu" || k === "mem" || k === "battery";
 
-export function PerfChart({ data, focusTs }: { data: HistorySample[]; focusTs?: number | null }) {
+export function PerfChart({ data, focusTs, power }: { power:boolean; data: HistorySample[]; focusTs?: number | null }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const [hover, setHover] = useState<number | null>(null);
   const [enabled, setEnabled] = useState<Record<SeriesKey, boolean>>({
-    cpu: true, gpu: true, mem: true, disk_r: false, disk_w: false, net_in: false, net_out: false, battery: false,
+    cpu: true, gpu: !power, mem: !power, disk_r: false, disk_w: false, net_in: false, net_out: false, battery: power,
   });
   const active = useMemo(() => SERIES.filter((s) => enabled[s.key]), [enabled]);
 

@@ -18,11 +18,12 @@ function Spark({points}:{points:(number|null)[]}) {
 }
 
 interface Props {
+  power:boolean;
   snapshot: Snapshot; history: HistorySample[]; events: ActivityEvent[]; rangeSecs: number;
   onRange: (s: number) => void; onNavigate: (v: ViewId, focus?: string) => void;
   onSelectEvent: (e: ActivityEvent) => void; focusTs?: number; onClearFocus: () => void;
 }
-export default function Overview({ snapshot:s, history, events, rangeSecs, onRange, onNavigate:go, onSelectEvent, focusTs, onClearFocus }: Props) {
+export default function Overview({ snapshot:s, history, events, rangeSecs, onRange, onNavigate:go, onSelectEvent, focusTs, onClearFocus, power }: Props) {
   const {hardware:hw, memory:m, battery:b, ollama:ai, containers:c} = s;
   const tail=history.slice(-42);
   const dispatch=(title:string,view:ViewId)=> <button className="jump" onClick={()=>go(view)}>{title}<ArrowUpRight size={14}/></button>;
@@ -48,9 +49,9 @@ export default function Overview({ snapshot:s, history, events, rangeSecs, onRan
         {metric("Memory",fmtBytes(m.available?m.used_bytes:null),m.available?m.pressure+" · "+fmtBytes(m.swap_used_bytes)+" swap":"Unified memory","memory","mem_pct")}
         {metric("Disk read",fmtRate(s.disk_read_bps),"Write  "+fmtRate(s.disk_write_bps),"disk","disk_read_bps")}
         {metric("Network in",fmtRate(s.net_in_bps),"Out  "+fmtRate(s.net_out_bps),"network","net_in_bps")}
-        {metric("Battery",fmtPct(b.percent),b.available?b.source+" · "+b.state:"Power source","battery","battery_pct")}
+        {metric("Battery",fmtPct(b.percent),b.available?b.source.replace(" Power","")+" · "+b.state:"Power source","battery","battery_pct")}
       </div>
-      <PerfChart data={history} focusTs={focusTs} />
+      <PerfChart key={String(power)} power={power} data={history} focusTs={focusTs} />
     </section>
     <div className="desk">
       <section className="work">
@@ -69,7 +70,7 @@ export default function Overview({ snapshot:s, history, events, rangeSecs, onRan
           <b>{model.name}</b><small>{model.loaded?"Loaded · "+fmtBytes(model.size_vram_bytes)+" resident":"Idle · "+fmtBytes(model.size_bytes)+" on disk"}</small>
           <span className={"dot "+(model.loaded?"ok":"")}/></button>)}
         <div className="shortcuts">
-          <button onClick={()=>go("repositories")}>Repositories<span>{s.repos.length || (s.settings.repo_roots.length?"Scan":"Add folder")}</span><ChevronRight size={13}/></button>
+          <button onClick={()=>go(s.settings.repo_roots.length?"repositories":"settings")}>Repositories<span>{s.repos.length || (s.settings.repo_roots.length?"Scan":"Add folder")}</span><ChevronRight size={13}/></button>
           <button onClick={()=>go("containers")}>Containers<span>{c.docker_available||c.apple_available ? c.containers.filter(x=>x.state==="running").length+" running":"Offline"}</span><ChevronRight size={13}/></button>
         </div>
       </section>

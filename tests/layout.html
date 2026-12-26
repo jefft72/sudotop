@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<meta charset="UTF-8"/>
+<title>sudotop · viewport checks</title>
+<style>
+body{background:#141920;color:#ccd5df;font:13px monospace;display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:12px}
+section{min-width:0}
+figure{margin:8px 0;overflow:hidden}
+iframe{border:none;transform-origin:0 0}
+</style>
+<body>
+<script type="module">
+  // Interactive development preview at four desktop window sizes.
+  for (const [width,height] of [[1280,800],[1440,900],[1512,982],[1920,1080]]) {
+    const view = document.createElement("section");
+    const label = document.createElement("output");
+    const figure = document.createElement("figure");
+    const frame = document.createElement("iframe");
+    frame.width = width;
+    frame.height = height;
+    frame.title = width + " × " + height;
+    frame.src = "/";
+    figure.append(frame);
+    view.append(label,figure);
+    document.body.append(view);
+    new ResizeObserver(()=>{
+      const scale = figure.clientWidth / width;
+      frame.style.transform = "scale(" + scale + ")";
+      figure.style.height = height * scale + "px";
+    }).observe(view);
+    frame.addEventListener("load",()=>{
+      const doc = frame.contentDocument;
+      function measure(){
+        const parts = [...doc.querySelectorAll(".topbar,.statusbar,.main,.reading,.legend")];
+        const issues = parts.filter(el=>el.scrollWidth>el.clientWidth+1);
+        label.textContent = frame.title + " · " + (!parts.length ? "Starting" : issues.length ? "Overflow in "+issues.map(e=>e.className).join(", ") : "Fits");
+      }
+      new MutationObserver(measure).observe(doc.body,{childList:true,subtree:true});
+      measure();
+    });
+  }
+</script>
+</body>
+</html>

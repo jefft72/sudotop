@@ -4,7 +4,7 @@ import type { ActivityEvent } from "../types";
 import { Panel, SevDot } from "../components/primitives";
 import { fmtClock, ago } from "../lib/format";
 
-const RANGES = [{ secs: 300, label: "5m" }, { secs: 3600, label: "1h" }, { secs: 86400, label: "24h" }, { secs: 604800, label: "7d" }];
+const RANGES = [{ secs: 300, label: "5m" }, {secs:1800,label:"30m"}, { secs: 3600, label: "1h" }, { secs: 86400, label: "24h" }, { secs: 604800, label: "7d" }];
 const SEVERITIES = ["all", "info", "ok", "warn", "critical"] as const;
 
 export default function Activity({ events, rangeSecs, onRange, onSelectEvent }: {
@@ -28,7 +28,7 @@ export default function Activity({ events, rangeSecs, onRange, onSelectEvent }: 
     <div className="rise">
       <div className="view-head">
         <h1>Activity</h1>
-        <p>{filtered.length} of {events.length} events - selecting an event focuses the Overview chart at that moment</p>
+        <p>{filtered.length} of {events.length} events · select to inspect history</p>
         <span style={{ marginLeft: "auto", display: "flex", gap: 8, alignItems: "center" }}>
           <input className="input" placeholder="Filter events" value={query} onChange={(e) => setQuery(e.target.value)} style={{ width: 180 }} />
           <span className="seg">{RANGES.map((r) => <button key={r.secs} className={rangeSecs === r.secs ? "on" : ""} onClick={() => onRange(r.secs)}>{r.label}</button>)}</span>

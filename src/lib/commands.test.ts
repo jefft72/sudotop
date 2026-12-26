@@ -16,3 +16,7 @@ test("recent commands lead the list without displacing other commands", () => {
   expect(results.slice(0, 2).map((c) => c.id)).toEqual(["infra", "gpu"]);
   expect(new Set(results).size).toBe(COMMANDS.length);
 });
+
+test("power history opens the battery series directly", () => {
+  expect(searchCommands("power history")[0]).toMatchObject({view: "overview",focus: "power"});
+});

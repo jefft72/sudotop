@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Settings as SettingsIcon } from "lucide-react";
 import type { Settings as SettingsT, Snapshot } from "../types";
 import { Panel, NoBridge } from "../components/primitives";
@@ -13,6 +13,11 @@ export default function Settings({ snapshot: s, onSaved }: { snapshot: Snapshot;
 
 
 
+  useEffect(()=>{
+    if (!s.bridge) return;
+    setDraft(s.settings);
+    setRootsText(s.settings.repo_roots.join("\n"));
+  },[s.bridge, s.settings.workspace_name, s.settings.poll_secs, s.settings.ollama_url, s.settings.reduce_motion, JSON.stringify(s.settings.repo_roots)]);
   async function save() {
     setSaving(true); setSaved(false);
     const next: SettingsT = { ...draft, repo_roots: rootsText.split("\n").map((x) => x.trim()).filter(Boolean) };
@@ -28,7 +33,7 @@ export default function Settings({ snapshot: s, onSaved }: { snapshot: Snapshot;
       {!s.bridge && <div style={{ marginBottom: 12 }}><NoBridge /></div>}
       <Panel title="Preferences" icon={SettingsIcon}>
         <div className="field"><label>Workspace name</label>
-          <input className="input" value={draft.workspace_name} onChange={(e) => setDraft({ ...draft, workspace_name: e.target.value })} /></div>
+          <input className="input" maxLength={48} value={draft.workspace_name} onChange={(e) => setDraft({ ...draft, workspace_name: e.target.value })} /></div>
         <div className="field"><label>Sampling interval</label>
           <select className="select" value={draft.poll_secs} onChange={(e) => setDraft({ ...draft, poll_secs: Number(e.target.value) })}>
             <option value={1}>1 second</option><option value={2}>2 seconds</option><option value={5}>5 seconds</option>

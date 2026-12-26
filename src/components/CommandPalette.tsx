@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { CornerDownLeft } from "lucide-react";
 import { searchCommands, type AppCommand } from "../lib/commands";
 
@@ -34,12 +34,14 @@ export function CommandPalette({ open, onClose, onRun }: {
 
   const results = useMemo(() => searchCommands(query, recents), [query, recents]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!open) return;
     setQuery("");
     setSel(0);
     setRecents(loadRecents());
-    requestAnimationFrame(() => inputRef.current?.focus());
+    const previous = document.activeElement;
+    inputRef.current?.focus({ preventScroll: true });
+    return () => { if (previous instanceof HTMLElement) previous.focus({ preventScroll: true }); };
   }, [open]);
 
   useEffect(() => setSel(0), [query]);
@@ -61,6 +63,7 @@ export function CommandPalette({ open, onClose, onRun }: {
     <div className="palette-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }} role="dialog" aria-modal="true" aria-label="Command palette">
       <div className="palette rise">
         <input
+          autoFocus
           ref={inputRef}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
@@ -82,7 +85,7 @@ export function CommandPalette({ open, onClose, onRun }: {
               key={c.id}
               data-idx={i}
               className={`p-item ${i === sel ? "sel" : ""}`}
-              onMouseEnter={() => setSel(i)}
+              onMouseMove={() => setSel(i)}
               onClick={() => run(c)}
             >
               <span className="mono" style={{ fontSize: 12, letterSpacing: ".06em" }}>{c.label}</span>

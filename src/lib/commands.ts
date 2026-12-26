@@ -15,7 +15,7 @@ export const COMMANDS: AppCommand[] = [
   { id: "memory", label: "MEMORY", keywords: "ram unified swap pressure", description: "Machine - unified memory", view: "machine", focus: "memory" },
   { id: "gpu", label: "GPU", keywords: "graphics accelerator", description: "Machine - GPU device and renderer usage", view: "machine", focus: "gpu" },
   { id: "battery", label: "BATTERY", keywords: "charge health cycles power", description: "Machine - battery and power", view: "machine", focus: "battery" },
-  { id: "power-history", label: "POWER HISTORY", keywords: "history chart battery drain", description: "Activity - performance history", view: "activity" },
+  { id: "power-history", label: "POWER HISTORY", keywords: "history chart battery drain", description: "Inspect battery history", view: "overview", focus: "power" },
   { id: "ai", label: "AI", keywords: "ollama intelligence models inference", description: "Open Intelligence", view: "intelligence" },
   { id: "ai-models", label: "AI MODELS", keywords: "ollama installed loaded tags", description: "Intelligence - installed models", view: "intelligence" },
   { id: "ai-compare", label: "AI COMPARE", keywords: "compare inkling glimmer benchmark", description: "Intelligence - model comparison", view: "intelligence", focus: "compare" },

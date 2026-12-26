@@ -84,12 +84,13 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    let active = true;
+    let active = true, iteration = 0;
     let timer: ReturnType<typeof setTimeout>;
     async function poll() {
       clearTimeout(timer);
+      const id = ++iteration;
       await refreshSnapshot();
-      if (active) timer = setTimeout(poll, 1000 * (document.hidden ? 10 : snapshot.settings.poll_secs));
+      if (active && id === iteration) timer = setTimeout(poll, 1000 * (document.hidden ? 10 : snapshot.settings.poll_secs));
     }
     if (hasNativeBridge()) void poll();
     const changed = () => { if (!document.hidden) void poll(); };
@@ -171,7 +172,7 @@ export default function App() {
         <div className="top-right">
           <span className="clock">{dateStr} {clockStr}</span>
           <span className={`dot ${connected ? "ok" : "crit"}`} />
-          <span className="conn">{connected ? "Local" : hasNativeBridge() ? "Connecting" : "Preview"}</span>
+          <span className="conn">{connected ? "Live" : hasNativeBridge() ? "Connecting" : "Preview"}</span>
           <button className="btn sm" onClick={() => setCollapsed((c) => !c)} aria-label="Toggle navigation">
             {collapsed ? <PanelLeftOpen size={14} /> : <PanelLeftClose size={14} />}
           </button>
@@ -202,7 +203,7 @@ export default function App() {
           {warning && <p className="warning" role="alert">Sampling paused · {warning} · retrying</p>}
           {view === "overview" && (
             <Overview snapshot={snapshot} history={history} events={events} rangeSecs={rangeSecs} onRange={setRangeSecs}
-              onNavigate={navigate} onSelectEvent={selectEvent} focusTs={focusTs} onClearFocus={() => setFocusTs(undefined)} />
+              onNavigate={navigate} onSelectEvent={selectEvent} focusTs={focusTs} onClearFocus={() => setFocusTs(undefined)} power={focus==="power"} />
           )}
           {view === "machine" && <Machine snapshot={snapshot} history={history} focus={focus} />}
           {view === "intelligence" && <Intelligence snapshot={snapshot} history={history} focus={focus} />}
@@ -211,7 +212,7 @@ export default function App() {
           {view === "processes" && <Processes snapshot={snapshot} />}
           {view === "infrastructure" && <Infrastructure snapshot={snapshot} />}
           {view === "activity" && <Activity events={events} rangeSecs={rangeSecs} onRange={setRangeSecs} onSelectEvent={selectEvent} />}
-          {view === "settings" && <Settings key={JSON.stringify(snapshot.settings)} snapshot={snapshot} onSaved={() => void refreshSnapshot()} />}
+          {view === "settings" && <Settings snapshot={snapshot} onSaved={() => void refreshSnapshot()} />}
         </main>
       </div>
 

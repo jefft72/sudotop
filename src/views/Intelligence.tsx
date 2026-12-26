@@ -101,7 +101,7 @@ export default function Intelligence({ snapshot: s, history, focus }: { snapshot
         <p>Ollama {s.ollama.url} - {s.ollama.reachable ? `v${s.ollama.version ?? "?"} - ${s.ollama.latency_ms ?? "-"} ms` : s.ollama.reason ?? "unreachable"}</p>
         <span style={{ marginLeft: "auto", display: "flex", gap: 8, alignItems: "center" }}>
           {s.ollama.reachable && <span className="chip ok">{s.ollama.loaded.length} LOADED</span>}
-          <button className="btn" onClick={() => void doRefresh()} disabled={refreshing}><RefreshCw size={13} /> {refreshing ? "Refreshing" : "Refresh"}</button>
+          <button className="btn" onClick={() => void doRefresh()} disabled={!s.bridge || refreshing}><RefreshCw size={13} /> {refreshing ? "Refreshing" : "Refresh"}</button>
         </span>
       </div>
       {!s.bridge && <div style={{ marginBottom: 12 }}><NoBridge /></div>}
@@ -147,7 +147,7 @@ export default function Intelligence({ snapshot: s, history, focus }: { snapshot
               <select className="select" value={modelA} onChange={(e) => setModelA(e.target.value)}>{models.map((m) => <option key={m.name} value={m.name}>{m.name}</option>)}</select>
               <span style={{ color: "var(--text3)", alignSelf: "center" }}>vs</span>
               <select className="select" value={modelB} onChange={(e) => setModelB(e.target.value)}>{models.map((m) => <option key={m.name} value={m.name}>{m.name}</option>)}</select>
-              <span className="chip" style={{ alignSelf: "center" }}>Measured data only - benchmarks run only when you start them</span>
+              <span className="chip" style={{ alignSelf: "center" }}>Benchmarks are opt-in</span>
             </div>
             <div style={{ display: "flex", gap: 24, flexWrap: "wrap" }}>
               {compareCol("A", a, b)}{compareCol("B", b, a)}
@@ -165,10 +165,10 @@ export default function Intelligence({ snapshot: s, history, focus }: { snapshot
                   {[16, 32, 64, 128].map((n) => <option key={n} value={n}>{n} tokens</option>)}
                 </select></div>
               {error && <p style={{ color: "var(--crit)", fontSize: 12 }}>{error}</p>}
-              <button className="btn primary" onClick={() => void doBenchmark()} disabled={s.ollama.loaded.length > 0 || !modelA || running || !prompt.trim()}>
+              <button className="btn primary" onClick={() => void doBenchmark()} disabled={s.ollama.loaded.length > 0 || !a || running || !prompt.trim()}>
                 {running ? "Running..." : "Run benchmark"}
               </button>
-              <p style={{ color: "var(--text2)", fontSize: 12, lineHeight: 1.5 }}>Runs only when Ollama is idle. 2,048 context tokens, 90 s timeout and immediate unload requested. Only timing and token counts are saved.</p>
+              <p style={{ color: "var(--text2)", fontSize: 12, lineHeight: 1.5 }}>Requires no resident models. 2,048 context tokens, 90 s timeout and immediate unload requested. Only timing and token counts are saved.</p>
             </Panel>
             <Panel title="Benchmark history" icon={Gauge}>
               {benchmarks.length === 0 ? <div className="empty"><b>No benchmarks recorded</b>Run a benchmark to record measured tokens per second.</div> : (
