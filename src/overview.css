@@ -7,7 +7,7 @@
 .instrument-head .seg { margin-left:auto }
 .event-focus { font:11px var(--mono);color:var(--warn);gap:5px }
 .instrument { background:#0d1116;border:1px solid var(--border);border-radius:6px;overflow:hidden }
-.readings { display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border-bottom:1px solid var(--edge);background:#10151b }
+.readings { display:grid;grid-template-columns:repeat(6,minmax(0,1fr));border-bottom:1px solid var(--edge);background:#10151b }
 .reading { text-align:left;position:relative;padding:14px 18px;min-width:0 }
 .reading+.reading { border-left:1px solid var(--edge) }
 .reading:hover,.shortcuts button:hover,.model-line:hover,.event-line:hover { background:var(--surface2) }
@@ -15,7 +15,7 @@
 .reading span { font-weight:520;color:#becad6;font-size:12px }
 .reading strong { display:block;letter-spacing:-.05em;font:500 clamp(17px,1.53vw,23px)/1.65 var(--mono);letter-spacing:-.055em;white-space:nowrap }
 .reading:first-child strong,.reading:first-child .spark { color:var(--accent) }
-.spark { position:absolute;width:clamp(40px,4vw,68px);right:14px;top:14px;color:#8598a9;opacity:.9 }
+.spark { position:absolute;width:clamp(36px,3.3vw,58px);right:14px;top:12px;color:#8598a9;opacity:.9 }
 .chart { padding:12px 16px 8px;position:relative }
 .chart .legend { min-height:22px;gap:18px;font-size:11.5px }
 .chart .legend button.off {opacity:.7}
@@ -72,5 +72,7 @@ summary {cursor:pointer;color:var(--accent);padding:6px 0}
 .route span:before,.route span:after{content:"";height:1px;background:var(--border);flex:1}
 .link{color:var(--accent-hi)}
 .link:hover{text-decoration:underline}
-.panel+.panel{margin-top:12px}
+.rise>.panel+.panel{margin-top:12px}
 .two>.panel+.panel,.model-tables>.panel+.panel{margin-top:0}
+@media(max-width:1230px){.reading{padding-inline:10px}.reading small{font-size:10px}.reading strong{font-size:16px}.spark{width:29px}.statusbar .right span:nth-child(2){display:none}}
+@media(max-width:1400px){.three .kv{grid-template-columns:minmax(85px,auto) 1fr;gap:5px 9px}.kv>b{font-size:11px}}

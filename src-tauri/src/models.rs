@@ -241,7 +241,15 @@ pub struct RepoSummary {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Gpu {
+    pub utilization: f64,
+    pub renderer: Option<f64>,
+    pub tiler: Option<f64>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Snapshot {
+    pub gpu: Option<Gpu>,
     pub ts: i64,
     pub bridge: bool,
     pub hardware: Hardware,
@@ -266,6 +274,8 @@ pub struct Snapshot {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct HistorySample {
+    #[serde(default)]
+    pub gpu_pct: Option<f64>,
     pub ts: i64,
     pub cpu_pct: Option<f64>,
     pub mem_pct: Option<f64>,

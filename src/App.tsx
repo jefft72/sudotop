@@ -226,6 +226,7 @@ export default function App() {
         <span>OLLAMA {snapshot.ollama.reachable ? "OK" : "OFFLINE"}</span>
         <span>CONTAINERS {runningContainers} RUN</span>
         <span className="right">
+          <span>GPU {fmtPct(snapshot.gpu?.utilization)}</span>
           <span>{snapshot.hardware.thermal ?? "THERMAL N/A"}</span>
           <span>{snapshot.hardware.cpu_brand ?? "HARDWARE UNKNOWN"}</span>
           <span>⌘K COMMAND</span>

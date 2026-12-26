@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ListTree, Search } from "lucide-react";
 import type { ProcessInfo, Snapshot } from "../types";
 import { Panel, NoBridge } from "../components/primitives";
@@ -10,7 +10,13 @@ export default function Processes({ snapshot: s }: { snapshot: Snapshot }) {
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<SortKey>("cpu_pct");
   const [desc, setDesc] = useState(true);
-  const [selected, setSelected] = useState<ProcessInfo | null>(null);
+  const [selection, setSelected] = useState<ProcessInfo | null>(null);
+  const selected=selection && s.processes.find(p=>p.pid===selection.pid && p.name===selection.name);
+  useEffect(()=>{
+    const close=(e:KeyboardEvent)=>{if(e.key==="Escape") setSelected(null)};
+    window.addEventListener("keydown",close);
+    return ()=>window.removeEventListener("keydown",close);
+  },[]);
 
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -23,14 +29,14 @@ export default function Processes({ snapshot: s }: { snapshot: Snapshot }) {
   }, [s.processes, query, sort, desc]);
 
   const toggle = (k: SortKey) => { if (sort === k) setDesc(!desc); else { setSort(k); setDesc(true); } };
-  const arrow = (k: SortKey) => (sort === k ? (desc ? " v" : " ^") : "");
+  const arrow = (k: SortKey) => (sort === k ? (desc ? " ↓" : " ↑") : "");
   const totalRss = rows.reduce((a, p) => a + p.rss_bytes, 0);
 
   return (
     <div className="rise">
       <div className="view-head">
         <h1>Processes</h1>
-        <p>{s.process_count ?? s.processes.length} processes sampled - top {s.processes.length} by CPU - {fmtBytes(totalRss)} resident in view</p>
+        <p>{s.process_count ?? s.processes.length} processes sampled · {fmtBytes(totalRss)} resident in view</p>
         <span style={{ marginLeft: "auto", position: "relative" }}>
           <Search size={13} style={{ position: "absolute", left: 8, top: 8, color: "var(--text3)" }} />
           <input className="input" placeholder="Search name or PID" value={query} onChange={(e) => setQuery(e.target.value)} style={{ width: 220, paddingLeft: 26 }} />
@@ -47,7 +53,7 @@ export default function Processes({ snapshot: s }: { snapshot: Snapshot }) {
             <th onClick={() => toggle("state")}>State{arrow("state")}</th>
           </tr></thead>
           <tbody>{rows.map((p) => (
-            <tr key={p.pid} onClick={() => setSelected(p)}>
+            <tr key={p.pid} tabIndex={0} onKeyDown={e=>{if(e.key==="Enter")setSelected(p)}} onClick={() => setSelected(p)}>
               <td className="num">{p.pid}</td><td className="num">{p.ppid}</td><td>{p.name}</td>
               <td className="num">{fmtPct(p.cpu_pct, 1)}</td><td className="num">{fmtBytes(p.rss_bytes)}</td>
               <td className="num">{p.elapsed}</td><td className="num">{p.state}</td>

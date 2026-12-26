@@ -13,7 +13,7 @@ export const COMMANDS: AppCommand[] = [
   { id: "overview", label: "OVERVIEW", keywords: "home dashboard system", description: "Open the system overview", view: "overview" },
   { id: "cpu", label: "CPU", keywords: "processor cores performance", description: "Machine - CPU utilization", view: "machine", focus: "cpu" },
   { id: "memory", label: "MEMORY", keywords: "ram unified swap pressure", description: "Machine - unified memory", view: "machine", focus: "memory" },
-  { id: "gpu", label: "GPU", keywords: "graphics accelerator", description: "Machine - GPU status (unavailable unprivileged)", view: "machine", focus: "gpu" },
+  { id: "gpu", label: "GPU", keywords: "graphics accelerator", description: "Machine - GPU device and renderer usage", view: "machine", focus: "gpu" },
   { id: "battery", label: "BATTERY", keywords: "charge health cycles power", description: "Machine - battery and power", view: "machine", focus: "battery" },
   { id: "power-history", label: "POWER HISTORY", keywords: "history chart battery drain", description: "Activity - performance history", view: "activity" },
   { id: "ai", label: "AI", keywords: "ollama intelligence models inference", description: "Open Intelligence", view: "intelligence" },

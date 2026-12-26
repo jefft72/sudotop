@@ -48,7 +48,7 @@ static NSArray *networkBytes(void) {
 
 static NSArray *diskBytes(void) {
     io_iterator_t iter;
-    if (IOServiceGetMatchingServices(kIOMainPortDefault,
+    if (IOServiceGetMatchingServices(MACH_PORT_NULL,
             IOServiceMatching("IOBlockStorageDriver"), &iter)) return nil;
     uint64_t read = 0, written = 0;
     BOOL found = NO;
@@ -90,6 +90,25 @@ static NSDictionary *memoryInfo(void) {
         @"page_size": @(p), @"available": @YES};
 }
 
+// The driver may omit these counters. Never turn a missing reading into zero.
+static NSDictionary *gpuInfo(void) {
+    io_service_t gpu = IOServiceGetMatchingService(MACH_PORT_NULL, IOServiceMatching("IOAccelerator"));
+    if (!gpu) return nil;
+    NSDictionary *stats = CFBridgingRelease(IORegistryEntryCreateCFProperty(
+        gpu, CFSTR("PerformanceStatistics"), kCFAllocatorDefault, 0));
+    IOObjectRelease(gpu);
+    NSMutableDictionary *sample = [NSMutableDictionary dictionary];
+    NSDictionary *keys = @{@"Device Utilization %": @"utilization",
+                           @"Renderer Utilization %": @"renderer",
+                           @"Tiler Utilization %": @"tiler"};
+    for (NSString *key in keys) {
+        NSNumber *value = stats[key];
+        if ([value isKindOfClass:NSNumber.class] && value.doubleValue >= 0 && value.doubleValue <= 100)
+            sample[keys[key]] = value;
+    }
+    return sample[@"utilization"] ? sample : nil;
+}
+
 // Return a single owned UTF-8 buffer. No Objective-C references cross the FFI.
 char *sudotop_read(void) {
     @autoreleasepool {
@@ -115,7 +134,7 @@ char *sudotop_read(void) {
             @"disk_free": disk ? @(vol.f_bavail * vol.f_bsize) : NSNull.null,
             @"load_1": loads ? @(load[0]) : NSNull.null, @"load_5": loads ? @(load[1]) : NSNull.null,
             @"load_15": loads ? @(load[2]) : NSNull.null};
-        NSDictionary *sample = @{@"hardware": hw, @"ticks": processorTicks(),
+        NSDictionary *sample = @{@"hardware": hw, @"gpu": gpuInfo() ?: NSNull.null, @"ticks": processorTicks(),
             @"memory": memoryInfo() ?: NSNull.null, @"disk": diskBytes() ?: NSNull.null,
             @"net": networkBytes() ?: NSNull.null};
         NSData *json = [NSJSONSerialization dataWithJSONObject:sample options:0 error:nil];

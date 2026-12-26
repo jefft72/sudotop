@@ -11,6 +11,7 @@ unsafe extern "C" {
 
 #[derive(Deserialize)]
 struct Counters {
+    gpu: Option<Gpu>,
     hardware: Hardware,
     memory: Option<MemoryInfo>,
     ticks: Vec<[u32; 4]>,
@@ -180,10 +181,12 @@ impl Monitor {
             rates(counters.disk, prev.and_then(|p| p.disk), seconds);
         let [net_in_bps, net_out_bps] = rates(counters.net, prev.and_then(|p| p.net), seconds);
         let hardware = counters.hardware.clone();
+        let gpu = counters.gpu.clone();
         let memory = counters.memory.clone().unwrap_or_default();
         self.prev = Some((counters, time));
         let processes = processes();
         Ok(Snapshot {
+            gpu,
             ts: crate::now(),
             bridge: true,
             hardware,

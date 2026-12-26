@@ -2,12 +2,13 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import type { HistorySample } from "../types";
 import { fmtClock, fmtPct, fmtRate } from "../lib/format";
 
-export type SeriesKey = "cpu" | "mem" | "disk_r" | "disk_w" | "net_in" | "net_out" | "battery";
+export type SeriesKey = "gpu" | "cpu" | "mem" | "disk_r" | "disk_w" | "net_in" | "net_out" | "battery";
 
 export const SERIES: { key: SeriesKey; label: string; color: string; unit: string }[] = [
   { key: "cpu", label: "CPU", color: "#56C7F5", unit: "%" },
+  { key: "gpu", label: "GPU", color: "#FFB454", unit: "%" },
   { key: "mem", label: "Memory", color: "#C9D3DE", unit: "%" },
-  { key: "disk_r", label: "Disk read", color: "#FFB454", unit: "B/s" },
+  { key: "disk_r", label: "Disk read", color: "#7597BB", unit: "B/s" },
   { key: "disk_w", label: "Disk write", color: "#E08A4C", unit: "B/s" },
   { key: "net_in", label: "Net in", color: "#54D6A1", unit: "B/s" },
   { key: "net_out", label: "Net out", color: "#7FB7D9", unit: "B/s" },
@@ -16,7 +17,7 @@ export const SERIES: { key: SeriesKey; label: string; color: string; unit: strin
 
 function valOf(s: HistorySample, k: SeriesKey): number | null {
   switch (k) {
-    case "cpu": return s.cpu_pct; case "mem": return s.mem_pct;
+    case "gpu": return s.gpu_pct; case "cpu": return s.cpu_pct; case "mem": return s.mem_pct;
     case "disk_r": return s.disk_read_bps; case "disk_w": return s.disk_write_bps;
     case "net_in": return s.net_in_bps; case "net_out": return s.net_out_bps;
     case "battery": return s.battery_pct;
@@ -24,17 +25,17 @@ function valOf(s: HistorySample, k: SeriesKey): number | null {
 }
 function fmtVal(k: SeriesKey, v: number | null): string {
   if (v === null || !Number.isFinite(v)) return "-";
-  if (k === "cpu" || k === "mem" || k === "battery") return fmtPct(v, 1);
+  if (k === "gpu" || k === "cpu" || k === "mem" || k === "battery") return fmtPct(v, 1);
   return fmtRate(v);
 }
-const isPct = (k: SeriesKey) => k === "cpu" || k === "mem" || k === "battery";
+const isPct = (k: SeriesKey) => k === "gpu" || k === "cpu" || k === "mem" || k === "battery";
 
 export function PerfChart({ data, focusTs }: { data: HistorySample[]; focusTs?: number | null }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const [hover, setHover] = useState<number | null>(null);
   const [enabled, setEnabled] = useState<Record<SeriesKey, boolean>>({
-    cpu: true, mem: true, disk_r: true, disk_w: false, net_in: false, net_out: false, battery: false,
+    cpu: true, gpu: true, mem: true, disk_r: false, disk_w: false, net_in: false, net_out: false, battery: false,
   });
   const active = useMemo(() => SERIES.filter((s) => enabled[s.key]), [enabled]);
 
@@ -47,7 +48,7 @@ export function PerfChart({ data, focusTs }: { data: HistorySample[]; focusTs?: 
     const ctx = canvas.getContext("2d"); if (!ctx) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
-    const padL = 44, padR = 88, padT = 18, padB = 24;
+    const padL = 44, padR = active.some(s=>!isPct(s.key))?88:44, padT = 18, padB = 24;
     const pw = w - padL - padR, ph = h - padT - padB;
     ctx.font = "10px ui-monospace, SF Mono, Menlo, monospace";
     // grid: 4 horizontal
@@ -122,7 +123,7 @@ export function PerfChart({ data, focusTs }: { data: HistorySample[]; focusTs?: 
 
   const onMove = (e: React.MouseEvent) => {
     const r = canvasRef.current?.getBoundingClientRect(); if (!r || data.length < 2) return;
-    const padL = 44, padR = 88, pw = r.width - padL - padR;
+    const padL = 44, padR = active.some(s=>!isPct(s.key))?88:44, pw = r.width - padL - padR;
     const frac = Math.min(1, Math.max(0, (e.clientX - r.left - padL) / pw));
     const target = data[0].ts + frac*(data[data.length-1].ts-data[0].ts);
     setHover(data.reduce((best,s,i)=>Math.abs(s.ts-target)<Math.abs(data[best].ts-target)?i:best,0));

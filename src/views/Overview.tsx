@@ -44,6 +44,7 @@ export default function Overview({ snapshot:s, history, events, rangeSecs, onRan
     <section className="instrument">
       <div className="readings">
         {metric("Processor",fmtPct(s.cpu_pct,1),s.cpu_user==null?"User / system":fmtPct(s.cpu_user,1)+" user · "+fmtPct(s.cpu_sys,1)+" sys","cpu","cpu_pct")}
+        {metric("Graphics",fmtPct(s.gpu?.utilization,1),s.gpu?"Renderer "+fmtPct(s.gpu.renderer):"No GPU data","gpu","gpu_pct")}
         {metric("Memory",fmtBytes(m.available?m.used_bytes:null),m.available?m.pressure+" · "+fmtBytes(m.swap_used_bytes)+" swap":"Unified memory","memory","mem_pct")}
         {metric("Disk read",fmtRate(s.disk_read_bps),"Write  "+fmtRate(s.disk_write_bps),"disk","disk_read_bps")}
         {metric("Network in",fmtRate(s.net_in_bps),"Out  "+fmtRate(s.net_out_bps),"network","net_in_bps")}

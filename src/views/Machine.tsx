@@ -83,7 +83,7 @@ export default function Machine({ snapshot: s, focus, history }: { history: Hist
           </div>
           <Meter pct={busy} />
           <p style={{ fontSize: 11.5, color: "var(--text3)", margin: "10px 0 0" }}>
-            Per-core utilization sampled via Mach host_processor_info. Grid order is logical core index, not a physical die layout.
+            Cores are ordered by logical index. Each trace shows the last 30 readings.
           </p>
         </Panel>
 
@@ -141,22 +141,28 @@ export default function Machine({ snapshot: s, focus, history }: { history: Hist
         <Panel title="Disk and Network" icon={HardDrive}>
           <div ref={(el) => { sectionRefs.current.disk = el; sectionRefs.current.network = el; }} />
           <div className="kv">
-            <span>Thermal state</span><b>{hw.thermal ?? "-"}</b><span>Available SSD</span><b>{fmtBytes(hw.disk_free)} / {fmtBytes(hw.disk_total)}</b><span>Disk read</span><b className="num">{fmtRate(s.disk_read_bps)}</b>
+            <span>Available SSD</span><b>{fmtBytes(hw.disk_free)} / {fmtBytes(hw.disk_total)}</b><span>Disk read</span><b className="num">{fmtRate(s.disk_read_bps)}</b>
             <span>Disk write</span><b className="num">{fmtRate(s.disk_write_bps)}</b>
             <span>Network down</span><b className="num">{fmtRate(s.net_in_bps)}</b>
             <span>Network up</span><b className="num">{fmtRate(s.net_out_bps)}</b>
             <span>Processes</span><b className="num">{fmtNum(s.process_count)}</b>
             <span>Uptime</span><b>{fmtUptime(hw.uptime_secs)}</b>
           </div>
-          <p style={{ fontSize: 11.5, color: "var(--text3)", margin: "10px 0 0", display: "flex", gap: 6 }}><Network size={13} /> Throughput is measured over the sampling interval. SSD busy percentage requires privileged counters and is shown unavailable below.</p>
+          <p style={{ fontSize: 11.5, color: "var(--text3)", margin: "10px 0 0", display: "flex", gap: 6 }}><Network size={13} /> Network totals cover Ethernet and Wi-Fi. Disk rates combine block devices.</p>
         </Panel>
 
         <div style={{ display: "grid", gap: 12, alignContent: "start" }}>
           <Panel title="GPU" icon={Gauge}>
-            <Unavailable title="GPU utilization unavailable" reason="This build does not collect GPU counters." />
+            <div ref={el=>{sectionRefs.current.gpu=el;}}/>
+            {s.gpu ? <>
+              <div className="num" style={{fontSize:22,marginBottom:10}}>{fmtPct(s.gpu.utilization,1)}</div>
+              <Meter pct={s.gpu.utilization}/>
+              <div className="kv" style={{marginTop:12}}><span>Renderer</span><b>{fmtPct(s.gpu.renderer)}</b><span>Tiler</span><b>{fmtPct(s.gpu.tiler)}</b></div>
+            </> : <Unavailable title="GPU utilization unavailable" reason="No utilization counters from the graphics driver."/>}
           </Panel>
           <Panel title="Power and Thermal" icon={Zap}>
-            <Unavailable title="Power draw unavailable" reason="Package wattage requires additional access. Thermal state is shown above." />
+            <div className="kv"><span>Thermal state</span><b>{hw.thermal ?? "-"}</b><span>Power source</span><b>{s.battery.source || "-"}</b></div>
+            <p className="hint">Package wattage is unavailable without additional access.</p>
           </Panel>
         </div>
       </div>

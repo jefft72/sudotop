@@ -55,6 +55,7 @@ impl Store {
         let sample = HistorySample {
             ts,
             cpu_pct: s.cpu_pct,
+            gpu_pct: s.gpu.as_ref().map(|v| v.utilization),
             mem_pct: (m.total_bytes > 0).then(|| 100. * m.used_bytes as f64 / m.total_bytes as f64),
             mem_used_bytes: m.available.then_some(m.used_bytes),
             disk_read_bps: s.disk_read_bps,

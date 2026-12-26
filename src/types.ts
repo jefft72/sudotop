@@ -121,6 +121,7 @@ export interface RepoSummary {
 }
 
 export interface Snapshot {
+  gpu?: { utilization: number; renderer: number | null; tiler: number | null } | null;
   ts: number;
   bridge: boolean;
   hardware: Hardware;
@@ -144,6 +145,7 @@ export interface Snapshot {
 }
 
 export interface HistorySample {
+  gpu_pct: number | null;
   ts: number;
   cpu_pct: number | null;
   mem_pct: number | null;
