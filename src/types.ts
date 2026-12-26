@@ -190,6 +190,7 @@ export interface RepoDetail {
   summary: RepoSummary;
   branches: { name: string; current: boolean; ahead: number | null; behind: number | null }[];
   log: { hash: string; short: string; subject: string; author: string; ts: number; refs: string }[];
+  patch: string;
   diff_stat: string;
   status_lines: string[];
   file_changes: { path: string; status: string; insertions: number; deletions: number }[];

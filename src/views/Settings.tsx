@@ -38,7 +38,7 @@ export default function Settings({ snapshot: s, onSaved }: { snapshot: Snapshot;
           <input className="input" value={draft.ollama_url} onChange={(e) => setDraft({ ...draft, ollama_url: e.target.value })} /></div>
         <div className="field"><label>Repository roots (one path per line)</label>
           <textarea className="input" rows={4} value={rootsText} onChange={(e) => setRootsText(e.target.value)} placeholder={"/Users/you/Projects"} style={{ fontFamily: "var(--mono)", resize: "vertical" }} />
-          <p style={{ color: "var(--text2)", fontSize: 12, margin: "4px 0 0" }}>sudotop scans these directories for Git repositories. It reads only; it never writes to repositories.</p></div>
+          <p style={{ color: "var(--text2)", fontSize: 12, margin: "4px 0 0" }}>Choose repositories or their parent folders. Only direct children are scanned, up to 64 repositories.</p></div>
         <label style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 12.5, marginBottom: 16 }}>
           <input type="checkbox" checked={draft.reduce_motion} onChange={(e) => setDraft({ ...draft, reduce_motion: e.target.checked })} />
           Reduce motion

@@ -64,3 +64,6 @@
 }
 @media(max-width:1140px){.instrument-head>span{max-width:285px;text-overflow:ellipsis;overflow:hidden}.rail{flex-basis:155px}.desk{grid-template-columns:minmax(320px,1.35fr) 1fr 1fr}.chart .legend{gap:10px}}
 @media(max-height:850px){.desk{margin-top:14px}.instrument-head{margin-bottom:10px}.chart canvas{height:184px}.work .tbl td{padding-block:5px}.reading{padding-block:9px}.jump{padding:10px 0}}
+.commit-strip {height:56px;display:flex;align-items:end;gap:3px}
+.commit-strip span {flex:1}
+summary {cursor:pointer;color:var(--accent);padding:6px 0}

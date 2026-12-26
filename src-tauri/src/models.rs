@@ -219,7 +219,7 @@ pub struct LanguageStat {
     pub bytes: u64,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct RepoSummary {
     pub path: String,
     pub name: String,
@@ -370,6 +370,7 @@ pub struct RepoDetail {
     pub branches: Vec<BranchInfo>,
     pub log: Vec<LogEntry>,
     pub diff_stat: String,
+    pub patch: String,
     pub status_lines: Vec<String>,
     pub file_changes: Vec<FileChange>,
 }

@@ -1,3 +1,4 @@
+mod git;
 mod history;
 mod machine;
 pub mod models;
@@ -73,6 +74,7 @@ struct App {
     db: Mutex<Store>,
     monitor: Mutex<machine::Monitor>,
     ai: Cache<OllamaStatus>,
+    repos: Cache<Vec<RepoSummary>>,
     benchmark: Mutex<()>,
 }
 #[tauri::command]
@@ -81,7 +83,9 @@ async fn get_snapshot(app: State<'_, App>) -> Result<Snapshot> {
     let settings = lock(&app.db).settings()?;
     let url = settings.ollama_url.clone();
     let ai = read_cached(&app.ai, 5, move |old| ollama::poll(&url, &old));
-    let snap = monitor.sample(settings, ai, ContainersStatus::default(), vec![])?;
+    let roots = settings.repo_roots.clone();
+    let repos = read_cached(&app.repos, 30, move |old| git::scan(&roots, &old));
+    let snap = monitor.sample(settings, ai, ContainersStatus::default(), repos)?;
     lock(&app.db).record(&snap)?;
     Ok(snap)
 }
@@ -96,10 +100,14 @@ async fn set_settings(app: State<'_, App>, settings: Settings) -> Result<()> {
     if s.workspace_name.len() > 48 || s.repo_roots.len() > 16 || ![1, 2, 5].contains(&s.poll_secs) {
         return Err("Invalid workspace, interval or number of roots".into());
     }
+    s.repo_roots = git::roots(&s.repo_roots)?;
     let _guard = lock(&app.monitor);
     let db = lock(&app.db);
     let old = db.settings()?;
     db.save(&s)?;
+    if s.repo_roots != old.repo_roots {
+        reset(&app.repos, vec![]);
+    }
     if s.ollama_url != old.ollama_url {
         reset(
             &app.ai,
@@ -142,6 +150,29 @@ async fn run_benchmark(
     lock(&app.db).bench(result)
 }
 
+#[tauri::command]
+async fn scan_repos(app: State<'_, App>) -> Result<Vec<RepoSummary>> {
+    let roots = lock(&app.db).settings()?.repo_roots;
+    let requested = roots.clone();
+    let result = tauri::async_runtime::spawn_blocking(move || git::scan(&requested, &[]))
+        .await
+        .map_err(|e| e.to_string())?;
+    let _guard = lock(&app.monitor);
+    if lock(&app.db).settings()?.repo_roots != roots {
+        return Err("Workspace changed".into());
+    }
+    reset(&app.repos, result.clone());
+    lock(&app.repos).updated = Some(Instant::now());
+    Ok(result)
+}
+#[tauri::command]
+async fn repo_detail(app: State<'_, App>, path: String) -> Result<RepoDetail> {
+    let roots = lock(&app.db).settings()?.repo_roots;
+    tauri::async_runtime::spawn_blocking(move || git::detail(&roots, &path))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
 pub fn run() {
     tauri::Builder::default()
         .setup(|app| {
@@ -152,6 +183,7 @@ pub fn run() {
             app.manage(App {
                 db: Mutex::new(store),
                 monitor: Mutex::default(),
+                repos: slot(vec![]),
                 ai: slot(OllamaStatus::unavailable(url, "Connecting")),
                 benchmark: Mutex::new(()),
             });
@@ -165,6 +197,8 @@ pub fn run() {
             set_settings,
             refresh_ollama,
             run_benchmark,
+            scan_repos,
+            repo_detail,
             list_benchmarks
         ])
         .run(tauri::generate_context!())
