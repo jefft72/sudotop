@@ -1,7 +1,172 @@
+mod history;
+mod machine;
 pub mod models;
+mod ollama;
+mod process;
+
+use history::{Result, Store};
+use models::*;
+use std::{
+    sync::{Arc, Mutex, MutexGuard},
+    time::{Instant, SystemTime, UNIX_EPOCH},
+};
+use tauri::{Manager, State};
+
+fn now() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs() as i64
+}
+fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+// Run slower integrations independently of the machine sampler. Each cache
+// has one writer. A settings change invalidates results still in flight.
+struct Slot<T> {
+    value: T,
+    updated: Option<Instant>,
+    busy: bool,
+    revision: u64,
+}
+type Cache<T> = Arc<Mutex<Slot<T>>>;
+fn slot<T>(value: T) -> Cache<T> {
+    Arc::new(Mutex::new(Slot {
+        value,
+        updated: None,
+        busy: false,
+        revision: 0,
+    }))
+}
+fn reset<T>(cell: &Cache<T>, value: T) {
+    let mut c = lock(cell);
+    c.value = value;
+    c.updated = None;
+    c.revision += 1;
+}
+fn read_cached<T: Send + Clone + 'static>(
+    cell: &Cache<T>,
+    ttl: u64,
+    fetch: impl FnOnce(T) -> T + Send + 'static,
+) -> T {
+    let mut c = lock(cell);
+    if !c.busy && c.updated.is_none_or(|t| t.elapsed().as_secs() >= ttl) {
+        c.busy = true;
+        let old = c.value.clone();
+        let revision = c.revision;
+        let dest = cell.clone();
+        std::thread::spawn(move || {
+            let v = fetch(old);
+            let mut c = lock(&dest);
+            if c.revision == revision {
+                c.value = v;
+                c.updated = Some(Instant::now());
+            }
+            c.busy = false;
+        });
+    }
+    c.value.clone()
+}
+
+struct App {
+    db: Mutex<Store>,
+    monitor: Mutex<machine::Monitor>,
+    ai: Cache<OllamaStatus>,
+    benchmark: Mutex<()>,
+}
+#[tauri::command]
+async fn get_snapshot(app: State<'_, App>) -> Result<Snapshot> {
+    let mut monitor = lock(&app.monitor);
+    let settings = lock(&app.db).settings()?;
+    let url = settings.ollama_url.clone();
+    let ai = read_cached(&app.ai, 5, move |old| ollama::poll(&url, &old));
+    let snap = monitor.sample(settings, ai, ContainersStatus::default(), vec![])?;
+    lock(&app.db).record(&snap)?;
+    Ok(snap)
+}
+#[tauri::command]
+fn get_settings(app: State<'_, App>) -> Result<Settings> {
+    lock(&app.db).settings()
+}
+#[tauri::command]
+async fn set_settings(app: State<'_, App>, settings: Settings) -> Result<()> {
+    let mut s = settings.normalized();
+    s.ollama_url = ollama::local_url(&s.ollama_url)?;
+    if s.workspace_name.len() > 48 || s.repo_roots.len() > 16 || ![1, 2, 5].contains(&s.poll_secs) {
+        return Err("Invalid workspace, interval or number of roots".into());
+    }
+    let _guard = lock(&app.monitor);
+    let db = lock(&app.db);
+    let old = db.settings()?;
+    db.save(&s)?;
+    if s.ollama_url != old.ollama_url {
+        reset(
+            &app.ai,
+            OllamaStatus::unavailable(s.ollama_url, "Connecting"),
+        )
+    }
+    Ok(())
+}
+#[tauri::command]
+async fn get_history(app: State<'_, App>, range_secs: i64) -> Result<Vec<HistorySample>> {
+    lock(&app.db).history(range_secs)
+}
+#[tauri::command]
+async fn get_events(app: State<'_, App>, range_secs: i64) -> Result<Vec<ActivityEvent>> {
+    lock(&app.db).events(range_secs)
+}
+#[tauri::command]
+fn refresh_ollama(app: State<'_, App>) -> OllamaStatus {
+    let mut c = lock(&app.ai);
+    c.updated = None;
+    c.value.clone()
+}
+#[tauri::command]
+async fn list_benchmarks(app: State<'_, App>) -> Result<Vec<BenchmarkResult>> {
+    lock(&app.db).benchmarks()
+}
+#[tauri::command]
+async fn run_benchmark(
+    app: State<'_, App>,
+    model: String,
+    prompt: String,
+    num_predict: i64,
+) -> Result<BenchmarkResult> {
+    let url = lock(&app.db).settings()?.ollama_url;
+    let _guard = app
+        .benchmark
+        .try_lock()
+        .map_err(|_| "Benchmark already running")?;
+    let result = ollama::benchmark(&url, model, prompt, num_predict)?;
+    lock(&app.db).bench(result)
+}
 
 pub fn run() {
     tauri::Builder::default()
+        .setup(|app| {
+            let dir = app.path().app_data_dir()?;
+            std::fs::create_dir_all(&dir)?;
+            let store = Store::open(rusqlite::Connection::open(dir.join("sudotop.sqlite3"))?)?;
+            let url = store.settings()?.ollama_url;
+            app.manage(App {
+                db: Mutex::new(store),
+                monitor: Mutex::default(),
+                ai: slot(OllamaStatus::unavailable(url, "Connecting")),
+                benchmark: Mutex::new(()),
+            });
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            get_snapshot,
+            get_history,
+            get_events,
+            get_settings,
+            set_settings,
+            refresh_ollama,
+            run_benchmark,
+            list_benchmarks
+        ])
         .run(tauri::generate_context!())
-        .expect("Could not start VECTOR");
+        .expect("Could not start sudotop");
 }

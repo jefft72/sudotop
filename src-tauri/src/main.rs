@@ -1,3 +1,3 @@
 fn main() {
-    vector_lib::run();
+    sudotop_lib::run();
 }

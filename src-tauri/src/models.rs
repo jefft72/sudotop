@@ -78,6 +78,9 @@ pub struct Hardware {
     pub load_5: Option<f64>,
     pub load_15: Option<f64>,
     pub os_version: Option<String>,
+    pub thermal: Option<String>,
+    pub disk_free: Option<u64>,
+    pub disk_total: Option<u64>,
     pub available: bool,
 }
 
@@ -119,6 +122,7 @@ pub struct OllamaModel {
     pub expires_at: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub context_length: Option<u64>,
+    pub max_context: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub capabilities: Option<Vec<String>>,
 }
@@ -264,6 +268,8 @@ pub struct HistorySample {
     pub cpu_pct: Option<f64>,
     pub mem_pct: Option<f64>,
     pub mem_used_bytes: Option<u64>,
+    #[serde(default)]
+    pub model_bytes: Option<u64>,
     pub disk_read_bps: Option<f64>,
     pub disk_write_bps: Option<f64>,
     pub net_in_bps: Option<f64>,
