@@ -97,7 +97,7 @@ export default function App() {
     return () => { active = false; clearTimeout(timer); document.removeEventListener("visibilitychange", changed); };
   }, [refreshSnapshot, snapshot.settings.poll_secs, rangeSecs]);
 
-  useEffect(() => { document.querySelector(".main")?.scrollTo(0, 0); }, [view]);
+  useEffect(() => { if (!focus) document.querySelector(".main")?.scrollTo(0, 0); }, [view, focus]);
 
   useEffect(() => {
     const t = setInterval(() => setClock(new Date()), 1000);
@@ -128,6 +128,7 @@ export default function App() {
 
   const selectEvent = useCallback((ev: ActivityEvent) => {
     setFocusTs(ev.ts);
+    document.querySelector(".main")?.scrollTo(0,0);
     setView("overview");
     setFocus(undefined);
   }, []);
