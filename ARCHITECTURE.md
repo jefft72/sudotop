@@ -1,26 +1,42 @@
-# VECTOR - Architecture
+# sudotop architecture
 
-## Boundaries
-- Rust backend (src-tauri/src): native data collection only. Collectors parse read-only system commands and local service APIs, then return typed serde JSON. No presentation logic.
-- Frontend (src): application state, command registry, visualization, and views. It never shells out and never fabricates values.
-- Persistence: SQLite file in the app data directory. Samples are inserted on each poll and pruned to a 7 day retention window. Events are derived by diffing consecutive snapshots.
-- Integrations: Ollama HTTP client (plain TcpStream, no extra crate), git CLI, Docker CLI, Apple container CLI. Each adapter returns an explicit unavailable result when the service is missing or unreachable.
-- Commands: a typed registry in src/lib/commands.ts. Command input is matched against registry entries only. Arbitrary input is never executed.
+## Sampling
 
-## Telemetry sources (macOS, unprivileged)
-- Hardware and uptime: sysctl (machdep.cpu.brand_string, hw.ncpu, hw.memsize, kern.boottime).
-- Memory: vm_stat page counts, plus top PhysMem line for compressor and swap counters.
-- CPU aggregate and load: top -l 1 -n 0. Per-core: Mach host_processor_info.
-- Disk throughput: iostat -d -c 2 (second sample is the interval rate).
-- Network: netstat -ib, summed over non-loopback physical interfaces, differenced between polls.
-- Battery: pmset -g batt for charge state, system_profiler SPPowerDataType (cached 10 minutes) for health and cycle count.
-- Processes: ps -A -o pid,ppid,comm,%cpu,rss,etime,state.
-- GPU and power draw: no reliable unprivileged public API. Reported as unavailable rather than estimated.
+React schedules the next sample after the previous request settles.
+Polling defaults to two seconds and slows to ten seconds when the document is hidden.
+The Tauri host serializes machine sampling, but refreshes cached Ollama, repository and runtime inventories independently.
+The normal refresh intervals are five seconds for Ollama and thirty seconds for repositories and containers.
+The monitor records observations only while the app is open.
 
-## Polling
-The frontend polls get_snapshot every 2 seconds by default (1s, 2s, 5s selectable in Settings). Each snapshot appends one history sample. Hidden windows do not poll faster than 5 seconds.
+## Machine counters
 
-## Data model
-HistorySample: ts, cpu_pct, mem_used_bytes, mem_pct, mem_pressure, disk_read_bps, disk_write_bps, net_in_bps, net_out_bps, battery_pct, core_pcts (JSON).
-Event: id, ts, kind, title, detail, severity.
-Repo: path, name, branch, status counts, ahead/behind, last commit, contributors, languages.
+The Objective-C bridge in `host.m` exports one owned JSON buffer per sample.
+Mach provides CPU ticks and VM page counts.
+Used memory combines nonpurgeable internal pages, wired pages and the compressor footprint.
+Activity categories and used memory describe different views of these pages.
+IOKit supplies block device totals and optional driver utilization counters.
+The route interface table supplies cumulative bytes for en interfaces.
+Foundation provides thermal state and hardware information.
+Rust computes deltas using elapsed time and rejects a missing baseline or reset counter.
+The process table reads names and resource usage from ps without command arguments.
+Battery state refreshes every five seconds, while profiler health data is cached for ten minutes.
+
+## Integrations
+
+The frontend invokes typed Tauri commands through `src/lib/api.ts`.
+The command palette searches a fixed registry.
+Ollama requests are restricted to loopback with proxy use and redirects disabled.
+Only the benchmark path requests generation and records timing results.
+The Git adapter accepts configured folders, avoids remote fetches and disables optional locks, external diff tools and text conversion.
+The container adapter reads local runtime inventories, published ports, resource information and bounded logs.
+Container IDs must belong to the current inventory.
+External commands use argument arrays, timeouts and output limits.
+
+## Persistence
+
+A local SQLite database in WAL mode stores preferences, time-indexed samples, derived events and benchmark summaries.
+History requests select the latest reading per time bucket for roughly 900 points or fewer per chart.
+Raw samples older than an hour are thinned to one per minute.
+Pruning runs during collection at five-minute intervals.
+Event detection compares successive snapshots and avoids treating a lost runtime connection as a model unload or container stop.
+No process lists, repository diffs, inference prompts or container logs are persisted.
