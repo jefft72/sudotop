@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { CornerDownLeft } from "lucide-react";
 import { searchCommands, type AppCommand } from "../lib/commands";
 
-const RECENTS_KEY = "vector:recent-commands";
+const RECENTS_KEY = "sudotop:recent-commands";
 
 export function loadRecents(): string[] {
   try {
@@ -67,7 +67,8 @@ export function CommandPalette({ open, onClose, onRun }: {
           placeholder="Type a command - CPU, AI MODELS, REPOS, CONTAINERS..."
           onKeyDown={(e) => {
             if (e.key === "Escape") onClose();
-            else if (e.key === "ArrowDown") { e.preventDefault(); setSel((s) => Math.min(results.length - 1, s + 1)); }
+            else if (e.key === "Tab" && results[sel]) { e.preventDefault(); setQuery(results[sel].label); }
+            else if (e.key === "ArrowDown" && results.length) { e.preventDefault(); setSel((s) => Math.min(results.length - 1, s + 1)); }
             else if (e.key === "ArrowUp") { e.preventDefault(); setSel((s) => Math.max(0, s - 1)); }
             else if (e.key === "Enter") run(results[sel]);
           }}

@@ -29,7 +29,7 @@ export default function Containers({ snapshot: s }: { snapshot: Snapshot }) {
     <div className="rise">
       <div className="view-head">
         <h1>Containers</h1>
-        <p>Read-only - {running.length} running - {status.containers.length} total - VECTOR never starts, stops, or deletes containers</p>
+        <p>Read-only - {running.length} running - {status.containers.length} total - sudotop never starts, stops, or deletes containers</p>
         <span style={{ marginLeft: "auto" }}><button className="btn" onClick={() => void refresh()} disabled={loading}><RefreshCw size={13} /> {loading ? "Refreshing" : "Refresh"}</button></span>
       </div>
       {!s.bridge && <div style={{ marginBottom: 12 }}><NoBridge /></div>}

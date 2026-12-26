@@ -5,9 +5,9 @@ import { clamp } from "../lib/format";
 
 export function Logomark({ size = 22 }: { size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-label="VECTOR" role="img" style={{ flex: "0 0 auto" }}>
-      <path d="M3 4 L11.2 20 L12.8 20 L21 4 L16.6 4 L12 13.4 L7.4 4 Z" fill="#E8EDF2" />
-      <rect x="11.15" y="20" width="1.7" height="2.4" fill="#56C7F5" />
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-label="sudotop" role="img" style={{ flex: "0 0 auto" }}>
+      <path d="M1 4h5l8 8-8 8H1l8-8z" fill="#E8EDF2" />
+      <path d="M14 16h9v4H10z" fill="#56C7F5" />
     </svg>
   );
 }

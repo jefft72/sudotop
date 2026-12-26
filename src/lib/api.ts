@@ -15,15 +15,15 @@ async function invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T
 export const api = {
   async getSnapshot(): Promise<Snapshot | null> {
     if (!isTauri) return null;
-    try { return await invoke<Snapshot>("get_snapshot"); } catch { return null; }
+    return invoke<Snapshot>("get_snapshot");
   },
   async getHistory(rangeSecs: number): Promise<HistorySample[]> {
     if (!isTauri) return [];
-    try { return await invoke<HistorySample[]>("get_history", { rangeSecs }); } catch { return []; }
+    return invoke<HistorySample[]>("get_history", { rangeSecs });
   },
   async getEvents(rangeSecs: number): Promise<ActivityEvent[]> {
     if (!isTauri) return [];
-    try { return await invoke<ActivityEvent[]>("get_events", { rangeSecs }); } catch { return []; }
+    return invoke<ActivityEvent[]>("get_events", { rangeSecs });
   },
   async getSettings(): Promise<Settings | null> {
     if (!isTauri) return null;

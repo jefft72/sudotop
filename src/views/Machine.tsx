@@ -2,13 +2,13 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   BatteryCharging, BatteryMedium, Cpu, Gauge, HardDrive, MemoryStick, Monitor, Network, Zap,
 } from "lucide-react";
-import type { ProcessInfo, Snapshot } from "../types";
+import type { HistorySample, ProcessInfo, Snapshot } from "../types";
 import { Panel, Unavailable, Meter } from "../components/primitives";
 import { clamp, fmtBytes, fmtNum, fmtPct, fmtRate, fmtUptime } from "../lib/format";
 
 type SortKey = "cpu_pct" | "rss_bytes" | "name" | "pid";
 
-function CoreCell({ index, pct }: { index: number; pct: number }) {
+function CoreCell({ index, pct, history }: { history: HistorySample[]; index: number; pct: number }) {
   const lit = Math.round((clamp(pct) / 100) * 10);
   return (
     <div className="core" title={`Core ${index}: ${pct.toFixed(1)}%`}>
@@ -19,11 +19,14 @@ function CoreCell({ index, pct }: { index: number; pct: number }) {
         ))}
       </div>
       <div className="cv num">{pct.toFixed(0)}%</div>
+      <svg width="100%" height="26" viewBox="0 0 90 26" preserveAspectRatio="none">
+        {history.slice(-30).reverse().map((h,i) => h.cores[index] == null ? null : <rect key={h.ts} x={87-i*3} width={2} y={25-h.cores[index]*.24} height={1+h.cores[index]*.24} fill="#64899d"/>)}
+      </svg>
     </div>
   );
 }
 
-export default function Machine({ snapshot: s, focus }: { snapshot: Snapshot; focus?: string }) {
+export default function Machine({ snapshot: s, focus, history }: { history: HistorySample[]; snapshot: Snapshot; focus?: string }) {
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<SortKey>("cpu_pct");
   const [desc, setDesc] = useState(true);
@@ -32,7 +35,7 @@ export default function Machine({ snapshot: s, focus }: { snapshot: Snapshot; fo
 
   useEffect(() => {
     if (focus && sectionRefs.current[focus]) {
-      sectionRefs.current[focus]?.scrollIntoView({ behavior: "smooth", block: "start" });
+      sectionRefs.current[focus]?.scrollIntoView({ behavior: s.settings.reduce_motion ? "auto" : "smooth", block: "start" });
     }
   }, [focus]);
 
@@ -62,7 +65,7 @@ export default function Machine({ snapshot: s, focus }: { snapshot: Snapshot; fo
     <div className="rise">
       <div className="view-head">
         <h1>Machine</h1>
-        <p>{hw.cpu_brand ?? "Hardware unavailable"} - {hw.cpu_cores ?? "-"} performance/efficiency cores - {fmtBytes(hw.memory_bytes)} unified memory</p>
+        <p>{hw.cpu_brand ?? "Hardware unavailable"} - {hw.cpu_cores ?? "-"} logical cores - {fmtBytes(hw.memory_bytes)} unified memory</p>
         <span style={{ marginLeft: "auto" }} className="chip">{hw.os_version ?? "macOS"}</span>
       </div>
 
@@ -132,13 +135,13 @@ export default function Machine({ snapshot: s, focus }: { snapshot: Snapshot; fo
         <Panel title="CPU Cores" icon={Cpu} right={<span className="chip">{s.cores.length} logical cores</span>} pad={false}>
           {s.cores.length === 0
             ? <div className="empty"><Cpu size={20} strokeWidth={1.4} /><b>Per-core data not yet available</b><p>Per-core sampling arrives with the next native snapshot.</p></div>
-            : <div className="core-grid" style={{ padding: 12 }}>{s.cores.map((v, i) => <CoreCell key={i} index={i} pct={v} />)}</div>}
+            : <div className="core-grid" style={{ padding: 12 }}>{s.cores.map((v, i) => <CoreCell key={i} index={i} pct={v} history={history} />)}</div>}
         </Panel>
 
         <Panel title="Disk and Network" icon={HardDrive}>
-          <div ref={(el) => { sectionRefs.current.disk = el; }} />
+          <div ref={(el) => { sectionRefs.current.disk = el; sectionRefs.current.network = el; }} />
           <div className="kv">
-            <span>Disk read</span><b className="num">{fmtRate(s.disk_read_bps)}</b>
+            <span>Thermal state</span><b>{hw.thermal ?? "-"}</b><span>Available SSD</span><b>{fmtBytes(hw.disk_free)} / {fmtBytes(hw.disk_total)}</b><span>Disk read</span><b className="num">{fmtRate(s.disk_read_bps)}</b>
             <span>Disk write</span><b className="num">{fmtRate(s.disk_write_bps)}</b>
             <span>Network down</span><b className="num">{fmtRate(s.net_in_bps)}</b>
             <span>Network up</span><b className="num">{fmtRate(s.net_out_bps)}</b>
@@ -150,10 +153,10 @@ export default function Machine({ snapshot: s, focus }: { snapshot: Snapshot; fo
 
         <div style={{ display: "grid", gap: 12, alignContent: "start" }}>
           <Panel title="GPU" icon={Gauge}>
-            <Unavailable title="GPU utilization unavailable" reason="Apple Silicon exposes no unprivileged GPU utilization API. VECTOR does not fabricate this metric." />
+            <Unavailable title="GPU utilization unavailable" reason="This build does not collect GPU counters." />
           </Panel>
           <Panel title="Power and Thermal" icon={Zap}>
-            <Unavailable title="Power draw unavailable" reason="Wattage and thermal pressure require private IOKit access. Battery charge and state are shown above." />
+            <Unavailable title="Power draw unavailable" reason="Package wattage requires additional access. Thermal state is shown above." />
           </Panel>
         </div>
       </div>
@@ -202,7 +205,7 @@ export default function Machine({ snapshot: s, focus }: { snapshot: Snapshot; fo
               <span>Elapsed</span><b className="mono">{selected.elapsed}</b>
               <span>State</span><b className="mono">{selected.state}</b>
             </div>
-            <p style={{ fontSize: 11.5, color: "var(--text3)", margin: "12px 0 0" }}>Read-only inspector. VECTOR never signals or terminates processes.</p>
+            <p style={{ fontSize: 11.5, color: "var(--text3)", margin: "12px 0 0" }}>Read-only inspector. sudotop never signals or terminates processes.</p>
           </div>
         </div>
       )}

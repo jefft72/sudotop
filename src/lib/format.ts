@@ -10,7 +10,7 @@ export function fmtBytes(n: number | null | undefined, unit: "B" | "bit" = "B"):
 }
 export function fmtRate(bps: number | null | undefined): string {
   if (bps === null || bps === undefined || !Number.isFinite(bps)) return "-";
-  return fmtBytes(bps * 8, "bit") + "/s";
+  return fmtBytes(bps) + "/s";
 }
 export function fmtPct(n: number | null | undefined, digits = 0): string {
   if (n === null || n === undefined || !Number.isFinite(n)) return "-";

@@ -68,7 +68,7 @@ export default function Processes({ snapshot: s }: { snapshot: Snapshot }) {
               <dt>CPU</dt><dd>{fmtPct(selected.cpu_pct, 1)}</dd><dt>Resident memory</dt><dd>{fmtBytes(selected.rss_bytes)}</dd>
               <dt>Elapsed</dt><dd>{selected.elapsed}</dd><dt>State</dt><dd>{selected.state}</dd>
             </dl>
-            <p style={{ color: "var(--text2)", fontSize: 12 }}>Read-only inspection. VECTOR does not signal or kill processes.</p>
+            <p style={{ color: "var(--text2)", fontSize: 12 }}>Read-only inspection. sudotop does not signal or kill processes.</p>
           </div>
         </div>
       )}

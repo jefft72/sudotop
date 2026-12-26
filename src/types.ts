@@ -38,6 +38,9 @@ export interface Hardware {
   load_1: number | null;
   load_5: number | null;
   load_15: number | null;
+  thermal?: string;
+  disk_total?: number;
+  disk_free?: number;
   os_version: string | null;
   available: boolean;
 }
@@ -62,6 +65,7 @@ export interface OllamaModel {
   size_vram_bytes?: number;
   expires_at?: string;
   context_length?: number | null;
+  max_context?: number | null;
   capabilities?: string[];
 }
 
@@ -142,6 +146,7 @@ export interface HistorySample {
   cpu_pct: number | null;
   mem_pct: number | null;
   mem_used_bytes: number | null;
+  model_bytes?: number | null;
   disk_read_bps: number | null;
   disk_write_bps: number | null;
   net_in_bps: number | null;

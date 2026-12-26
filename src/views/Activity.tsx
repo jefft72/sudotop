@@ -46,7 +46,7 @@ export default function Activity({ events, rangeSecs, onRange, onSelectEvent }: 
       <Panel title="Event stream" icon={ActivityIcon} right={
         <span className="seg">{SEVERITIES.map((sv) => <button key={sv} className={severity === sv ? "on" : ""} onClick={() => setSeverity(sv)}>{sv.toUpperCase()}</button>)}</span>
       } pad={false}>
-        {filtered.length === 0 ? <div className="empty"><b>No events in this range</b>VECTOR records model, memory, repository, container and charger changes as they are observed.</div> : (
+        {filtered.length === 0 ? <div className="empty"><b>No events in this range</b>sudotop records model, memory, repository, container and charger changes as they are observed.</div> : (
           <div>
             {filtered.map((e) => (
               <div key={e.id} className="event-row" onClick={() => onSelectEvent(e)}>

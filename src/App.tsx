@@ -7,7 +7,7 @@ import {
 import { Logomark } from "./components/primitives";
 import { CommandPalette } from "./components/CommandPalette";
 import type { AppCommand } from "./lib/commands";
-import { api } from "./lib/api";
+import { api, hasNativeBridge } from "./lib/api";
 import { fmtPct } from "./lib/format";
 import type { ActivityEvent, HistorySample, Snapshot, ViewId } from "./types";
 import Overview from "./views/Overview";
@@ -63,39 +63,41 @@ export default function App() {
   const [palette, setPalette] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [clock, setClock] = useState(() => new Date());
-  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const [warning, setWarning] = useState("");
+  const pending = useRef(false);
+  const range = useRef(rangeSecs);
+  range.current = rangeSecs;
 
   const refreshSnapshot = useCallback(async () => {
-    const snap = await api.getSnapshot();
-    if (snap) setSnapshot(snap);
-  }, []);
-
-  const refreshHistory = useCallback(async (secs: number) => {
-    const h = await api.getHistory(secs);
-    if (h.length) setHistory(h);
-    const ev = await api.getEvents(Math.max(secs, 3600));
-    setEvents(ev);
+    if (pending.current || !hasNativeBridge()) return;
+    pending.current = true;
+    try {
+      const snap = await api.getSnapshot();
+      if (!snap) throw new Error("No samples received");
+      setSnapshot(snap);
+      const secs = range.current;
+      const [h, ev] = await Promise.all([api.getHistory(secs), api.getEvents(secs)]);
+      if (secs === range.current) { setHistory(h); setEvents(ev); }
+      setWarning("");
+    } catch (e) { setWarning(String(e)); }
+    finally { pending.current = false; }
   }, []);
 
   useEffect(() => {
-    refreshSnapshot();
-    refreshHistory(rangeSecs);
-    const hTimer = setInterval(() => refreshHistory(rangeSecs), 15000);
-    return () => clearInterval(hTimer);
-  }, [refreshSnapshot, refreshHistory, rangeSecs]);
+    let active = true;
+    let timer: ReturnType<typeof setTimeout>;
+    async function poll() {
+      clearTimeout(timer);
+      await refreshSnapshot();
+      if (active) timer = setTimeout(poll, 1000 * (document.hidden ? 10 : snapshot.settings.poll_secs));
+    }
+    if (hasNativeBridge()) void poll();
+    const changed = () => { if (!document.hidden) void poll(); };
+    document.addEventListener("visibilitychange", changed);
+    return () => { active = false; clearTimeout(timer); document.removeEventListener("visibilitychange", changed); };
+  }, [refreshSnapshot, snapshot.settings.poll_secs, rangeSecs]);
 
-  useEffect(() => {
-    if (timerRef.current) clearInterval(timerRef.current);
-    const interval = Math.max(1, snapshot.settings.poll_secs || 2) * 1000;
-    timerRef.current = setInterval(() => {
-      if (document.hidden) {
-        // Reduce load when hidden: still poll, but no faster than 5s.
-        if (interval < 5000) return;
-      }
-      refreshSnapshot();
-    }, interval);
-    return () => { if (timerRef.current) clearInterval(timerRef.current); };
-  }, [refreshSnapshot, snapshot.settings.poll_secs]);
+  useEffect(() => { document.querySelector(".main")?.scrollTo(0, 0); }, [view]);
 
   useEffect(() => {
     const t = setInterval(() => setClock(new Date()), 1000);
@@ -114,6 +116,7 @@ export default function App() {
   }, []);
 
   const navigate = useCallback((v: ViewId, f?: string) => {
+    setFocusTs(undefined);
     setView(v);
     setFocus(f);
   }, []);
@@ -146,28 +149,28 @@ export default function App() {
   const dateStr = clock.toLocaleDateString("en-GB", { weekday: "short", month: "short", day: "numeric" });
 
   return (
-    <div className="app">
+    <div className={snapshot.settings.reduce_motion ? "app reduced" : "app"}>
       <header className="topbar">
         <div className="brand">
           <Logomark size={22} />
-          <span className="brand-name">VECTOR</span>
-          <span className="brand-sub">Engineering Terminal</span>
+          <span className="brand-name">sudotop</span>
+
         </div>
         <div className="workspace" title={snapshot.settings.workspace_name}>
           <TerminalSquare size={12} color="#8996A5" /> {snapshot.settings.workspace_name}
         </div>
         <nav className="crumb" aria-label="Breadcrumb">
-          <span>VECTOR</span><span>/</span><b>{CRUMBS[view]}</b>
+          <span>/</span><b>{CRUMBS[view]}</b>
           {focus && <><span>/</span><span>{focus}</span></>}
         </nav>
         <button className="cmd-trigger" onClick={() => setPalette(true)} aria-label="Open command palette">
-          <TerminalSquare size={13} /> Search commands - CPU, AI MODELS, REPOS...
+          <TerminalSquare size={13} /> Search commands
           <kbd>⌘K</kbd>
         </button>
         <div className="top-right">
           <span className="clock">{dateStr} {clockStr}</span>
           <span className={`dot ${connected ? "ok" : "crit"}`} />
-          <span className="conn">{connected ? "Native" : "Preview"}</span>
+          <span className="conn">{connected ? "Local" : hasNativeBridge() ? "Connecting" : "Preview"}</span>
           <button className="btn sm" onClick={() => setCollapsed((c) => !c)} aria-label="Toggle navigation">
             {collapsed ? <PanelLeftOpen size={14} /> : <PanelLeftClose size={14} />}
           </button>
@@ -195,18 +198,19 @@ export default function App() {
         </aside>
 
         <main className="main">
+          {warning && <p className="warning" role="alert">Sampling paused · {warning} · retrying</p>}
           {view === "overview" && (
             <Overview snapshot={snapshot} history={history} events={events} rangeSecs={rangeSecs} onRange={setRangeSecs}
               onNavigate={navigate} onSelectEvent={selectEvent} focusTs={focusTs} onClearFocus={() => setFocusTs(undefined)} />
           )}
-          {view === "machine" && <Machine snapshot={snapshot} focus={focus} />}
-          {view === "intelligence" && <Intelligence snapshot={snapshot} />}
+          {view === "machine" && <Machine snapshot={snapshot} history={history} focus={focus} />}
+          {view === "intelligence" && <Intelligence snapshot={snapshot} history={history} focus={focus} />}
           {view === "repositories" && <Repositories snapshot={snapshot} />}
           {view === "containers" && <Containers snapshot={snapshot} />}
           {view === "processes" && <Processes snapshot={snapshot} />}
           {view === "infrastructure" && <Infrastructure snapshot={snapshot} />}
           {view === "activity" && <Activity events={events} rangeSecs={rangeSecs} onRange={setRangeSecs} onSelectEvent={selectEvent} />}
-          {view === "settings" && <Settings snapshot={snapshot} onSaved={() => void refreshSnapshot()} />}
+          {view === "settings" && <Settings key={JSON.stringify(snapshot.settings)} snapshot={snapshot} onSaved={() => void refreshSnapshot()} />}
         </main>
       </div>
 
@@ -214,14 +218,14 @@ export default function App() {
         {connected ? <><span className="dot ok" /> NATIVE BRIDGE</> : <><span className="dot crit" /> PREVIEW MODE - RUN TAURI</>}
         <span className="sep" />
         <span>CPU {fmtPct(snapshot.cpu_pct, 1)}</span>
-        <span>MEM {fmtPct(snapshot.memory.total_bytes ? (snapshot.memory.used_bytes / snapshot.memory.total_bytes) * 100 : null)}</span>
+        <span>MEM {snapshot.memory.pressure.toUpperCase()}</span>
         <span>PROCS {snapshot.process_count ?? "-"}</span>
         <span className="sep" />
         <span>SAMPLE {snapshot.settings.poll_secs}s</span>
         <span>OLLAMA {snapshot.ollama.reachable ? "OK" : "OFFLINE"}</span>
         <span>CONTAINERS {runningContainers} RUN</span>
         <span className="right">
-          <span>GPU UNAVAILABLE</span>
+          <span>{snapshot.hardware.thermal ?? "THERMAL N/A"}</span>
           <span>{snapshot.hardware.cpu_brand ?? "HARDWARE UNKNOWN"}</span>
           <span>⌘K COMMAND</span>
           <span>ESC CLOSE</span>

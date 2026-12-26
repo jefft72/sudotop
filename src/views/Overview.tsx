@@ -47,7 +47,7 @@ export default function Overview({ snapshot, history, events, rangeSecs, onRange
         </>
       } pad={false}>
         {history.length < 2
-          ? <div className="empty"><Activity size={20} strokeWidth={1.4} /><b>Collecting samples</b><p>VECTOR records one sample per poll. The chart appears as history accumulates - keep the app running.</p></div>
+          ? <div className="empty"><Activity size={20} strokeWidth={1.4} /><b>Collecting samples</b><p>sudotop records one sample per poll. The chart appears as history accumulates - keep the app running.</p></div>
           : <div style={{ padding: "12px 12px 4px" }}><PerfChart data={history} height={300} focusTs={focusTs} /></div>}
         <div style={{ display: "flex", gap: 8, padding: "8px 12px 12px", flexWrap: "wrap" }}>
           <button className="btn sm" onClick={() => onNavigate("machine", "cpu")}><Cpu size={13} /> CPU cores</button>
@@ -86,7 +86,7 @@ export default function Overview({ snapshot, history, events, rangeSecs, onRange
         <div style={{ display: "grid", gap: 12, alignContent: "start" }}>
           <Panel title="Repositories" icon={GitBranch} right={<span className="chip">{s.repos.length} tracked</span>} pad={false}>
             {s.repos.length === 0
-              ? <div className="empty"><GitBranch size={20} strokeWidth={1.4} /><b>No repositories configured</b><p>Add a parent directory in Settings, then scan. VECTOR only reads git data - it never writes.</p></div>
+              ? <div className="empty"><GitBranch size={20} strokeWidth={1.4} /><b>No repositories configured</b><p>Add a parent directory in Settings, then scan. sudotop only reads git data - it never writes.</p></div>
               : s.repos.slice(0, 5).map((r) => (
                 <div key={r.path} style={{ display: "flex", alignItems: "center", gap: 10, padding: "9px 12px", borderBottom: "1px solid var(--border-soft)" }}>
                   <span style={{ fontSize: 13, fontWeight: 600 }}>{r.name}</span>
