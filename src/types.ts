@@ -1,6 +1,13 @@
 export type ViewId =
-  | "overview" | "machine" | "intelligence" | "repositories"
-  | "containers" | "processes" | "infrastructure" | "activity" | "settings";
+  | "overview"
+  | "machine"
+  | "intelligence"
+  | "repositories"
+  | "containers"
+  | "processes"
+  | "infrastructure"
+  | "activity"
+  | "settings";
 
 export interface Battery {
   percent: number | null;
@@ -60,7 +67,12 @@ export interface OllamaModel {
   size_bytes: number;
   modified_at: string;
   digest: string;
-  details?: { family?: string; parameter_size?: string; quantization?: string; format?: string };
+  details?: {
+    family?: string;
+    parameter_size?: string;
+    quantization?: string;
+    format?: string;
+  };
   loaded: boolean;
   size_vram_bytes?: number;
   expires_at?: string;
@@ -113,7 +125,12 @@ export interface RepoSummary {
   untracked_count: number;
   ahead: number | null;
   behind: number | null;
-  last_commit: { hash: string; subject: string; author: string; ts: number } | null;
+  last_commit: {
+    hash: string;
+    subject: string;
+    author: string;
+    ts: number;
+  } | null;
   contributors: { name: string; commits: number }[];
   commit_count_30d: number;
   languages: { name: string; bytes: number }[];
@@ -121,7 +138,11 @@ export interface RepoSummary {
 }
 
 export interface Snapshot {
-  gpu?: { utilization: number; renderer: number | null; tiler: number | null } | null;
+  gpu?: {
+    utilization: number;
+    renderer: number | null;
+    tiler: number | null;
+  } | null;
   ts: number;
   bridge: boolean;
   hardware: Hardware;
@@ -192,10 +213,27 @@ export interface BenchmarkResult {
 
 export interface RepoDetail {
   summary: RepoSummary;
-  branches: { name: string; current: boolean; ahead: number | null; behind: number | null }[];
-  log: { hash: string; short: string; subject: string; author: string; ts: number; refs: string }[];
+  branches: {
+    name: string;
+    current: boolean;
+    ahead: number | null;
+    behind: number | null;
+  }[];
+  log: {
+    hash: string;
+    short: string;
+    subject: string;
+    author: string;
+    ts: number;
+    refs: string;
+  }[];
   patch: string;
   diff_stat: string;
   status_lines: string[];
-  file_changes: { path: string; status: string; insertions: number; deletions: number }[];
+  file_changes: {
+    path: string;
+    status: string;
+    insertions: number;
+    deletions: number;
+  }[];
 }

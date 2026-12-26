@@ -2,7 +2,8 @@ import { expect, test } from "vitest";
 import { COMMANDS, searchCommands } from "./commands";
 
 test("every command resolves from its display name", () => {
-  for (const cmd of COMMANDS) expect(searchCommands(cmd.label.toLowerCase())[0]).toEqual(cmd);
+  for (const cmd of COMMANDS)
+    expect(searchCommands(cmd.label.toLowerCase())[0]).toEqual(cmd);
 });
 
 test("search handles aliases, subsequences and unmatched input", () => {
@@ -18,5 +19,8 @@ test("recent commands lead the list without displacing other commands", () => {
 });
 
 test("power history opens the battery series directly", () => {
-  expect(searchCommands("power history")[0]).toMatchObject({view: "overview",focus: "power"});
+  expect(searchCommands("power history")[0]).toMatchObject({
+    view: "overview",
+    focus: "power",
+  });
 });

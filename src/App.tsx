@@ -1,8 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  Activity as ActivityIcon, Boxes, Cpu, Gauge, GitBranch, LayoutDashboard,
-  ListTree, MemoryStick, PanelLeftClose, PanelLeftOpen, Server, Settings as SettingsIcon,
-  TerminalSquare, Zap,
+  Activity as ActivityIcon,
+  Boxes,
+  Cpu,
+  Gauge,
+  GitBranch,
+  LayoutDashboard,
+  ListTree,
+  MemoryStick,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Server,
+  Settings as SettingsIcon,
+  TerminalSquare,
+  Zap,
 } from "lucide-react";
 import { Logomark } from "./components/primitives";
 import { CommandPalette } from "./components/CommandPalette";
@@ -33,23 +44,89 @@ const NAV: { id: ViewId; label: string; icon: typeof Gauge }[] = [
 ];
 
 const CRUMBS: Record<ViewId, string> = {
-  overview: "System Overview", machine: "Machine Telemetry", intelligence: "AI Operations",
-  repositories: "Local Git Workspace", containers: "Containers & Images", processes: "Process Monitor",
-  infrastructure: "Infrastructure", activity: "Unified Event Stream", settings: "Preferences",
+  overview: "System Overview",
+  machine: "Machine Telemetry",
+  intelligence: "AI Operations",
+  repositories: "Local Git Workspace",
+  containers: "Containers & Images",
+  processes: "Process Monitor",
+  infrastructure: "Infrastructure",
+  activity: "Unified Event Stream",
+  settings: "Preferences",
 };
 
 const emptySnapshot = (): Snapshot => ({
-  ts: 0, bridge: false,
-  hardware: { cpu_brand: null, cpu_cores: null, memory_bytes: null, uptime_secs: null, load_1: null, load_5: null, load_15: null, os_version: null, available: false },
-  cpu_pct: null, cpu_user: null, cpu_sys: null, cpu_idle: null, cores: [],
-  memory: { total_bytes: 0, used_bytes: 0, free_bytes: 0, wired_bytes: 0, active_bytes: 0, inactive_bytes: 0, compressed_bytes: 0, swap_used_bytes: 0, swap_total_bytes: 0, pressure: "unknown", page_size: 4096, available: false },
-  disk_read_bps: null, disk_write_bps: null, net_in_bps: null, net_out_bps: null,
-  battery: { percent: null, state: "unknown", source: "", remaining_minutes: null, health_percent: null, cycle_count: null, condition: null, available: false },
-  processes: [], process_count: null,
-  ollama: { reachable: false, url: "http://127.0.0.1:11434", version: null, models: [], loaded: [], reason: "Native bridge unavailable", latency_ms: null },
-  containers: { docker_available: false, apple_available: false, containers: [], images: [] },
+  ts: 0,
+  bridge: false,
+  hardware: {
+    cpu_brand: null,
+    cpu_cores: null,
+    memory_bytes: null,
+    uptime_secs: null,
+    load_1: null,
+    load_5: null,
+    load_15: null,
+    os_version: null,
+    available: false,
+  },
+  cpu_pct: null,
+  cpu_user: null,
+  cpu_sys: null,
+  cpu_idle: null,
+  cores: [],
+  memory: {
+    total_bytes: 0,
+    used_bytes: 0,
+    free_bytes: 0,
+    wired_bytes: 0,
+    active_bytes: 0,
+    inactive_bytes: 0,
+    compressed_bytes: 0,
+    swap_used_bytes: 0,
+    swap_total_bytes: 0,
+    pressure: "unknown",
+    page_size: 4096,
+    available: false,
+  },
+  disk_read_bps: null,
+  disk_write_bps: null,
+  net_in_bps: null,
+  net_out_bps: null,
+  battery: {
+    percent: null,
+    state: "unknown",
+    source: "",
+    remaining_minutes: null,
+    health_percent: null,
+    cycle_count: null,
+    condition: null,
+    available: false,
+  },
+  processes: [],
+  process_count: null,
+  ollama: {
+    reachable: false,
+    url: "http://127.0.0.1:11434",
+    version: null,
+    models: [],
+    loaded: [],
+    reason: "Native bridge unavailable",
+    latency_ms: null,
+  },
+  containers: {
+    docker_available: false,
+    apple_available: false,
+    containers: [],
+    images: [],
+  },
   repos: [],
-  settings: { workspace_name: "Local", poll_secs: 2, ollama_url: "http://127.0.0.1:11434", repo_roots: [], reduce_motion: false },
+  settings: {
+    workspace_name: "Local",
+    poll_secs: 2,
+    ollama_url: "http://127.0.0.1:11434",
+    repo_roots: [],
+    reduce_motion: false,
+  },
 });
 
 export default function App() {
@@ -76,29 +153,51 @@ export default function App() {
       if (!snap) throw new Error("No samples received");
       setSnapshot(snap);
       const secs = range.current;
-      const [h, ev] = await Promise.all([api.getHistory(secs), api.getEvents(secs)]);
-      if (secs === range.current) { setHistory(h); setEvents(ev); }
+      const [h, ev] = await Promise.all([
+        api.getHistory(secs),
+        api.getEvents(secs),
+      ]);
+      if (secs === range.current) {
+        setHistory(h);
+        setEvents(ev);
+      }
       setWarning("");
-    } catch (e) { setWarning(String(e)); }
-    finally { pending.current = false; }
+    } catch (e) {
+      setWarning(String(e));
+    } finally {
+      pending.current = false;
+    }
   }, []);
 
   useEffect(() => {
-    let active = true, iteration = 0;
+    let active = true,
+      iteration = 0;
     let timer: ReturnType<typeof setTimeout>;
     async function poll() {
       clearTimeout(timer);
       const id = ++iteration;
       await refreshSnapshot();
-      if (active && id === iteration) timer = setTimeout(poll, 1000 * (document.hidden ? 10 : snapshot.settings.poll_secs));
+      if (active && id === iteration)
+        timer = setTimeout(
+          poll,
+          1000 * (document.hidden ? 10 : snapshot.settings.poll_secs),
+        );
     }
     if (hasNativeBridge()) void poll();
-    const changed = () => { if (!document.hidden) void poll(); };
+    const changed = () => {
+      if (!document.hidden) void poll();
+    };
     document.addEventListener("visibilitychange", changed);
-    return () => { active = false; clearTimeout(timer); document.removeEventListener("visibilitychange", changed); };
+    return () => {
+      active = false;
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", changed);
+    };
   }, [refreshSnapshot, snapshot.settings.poll_secs, rangeSecs]);
 
-  useEffect(() => { if (!focus) document.querySelector(".main")?.scrollTo(0, 0); }, [view, focus]);
+  useEffect(() => {
+    if (!focus) document.querySelector(".main")?.scrollTo(0, 0);
+  }, [view, focus]);
 
   useEffect(() => {
     const t = setInterval(() => setClock(new Date()), 1000);
@@ -122,33 +221,47 @@ export default function App() {
     setFocus(f);
   }, []);
 
-  const runCommand = useCallback((cmd: AppCommand) => {
-    setPalette(false);
-    navigate(cmd.view, cmd.focus);
-  }, [navigate]);
+  const runCommand = useCallback(
+    (cmd: AppCommand) => {
+      setPalette(false);
+      navigate(cmd.view, cmd.focus);
+    },
+    [navigate],
+  );
 
   const selectEvent = useCallback((ev: ActivityEvent) => {
     setFocusTs(ev.ts);
-    document.querySelector(".main")?.scrollTo(0,0);
+    document.querySelector(".main")?.scrollTo(0, 0);
     setView("overview");
     setFocus(undefined);
   }, []);
 
-  const runningContainers = snapshot.containers.containers.filter((c) => c.state === "running").length;
-  const dirtyRepos = snapshot.repos.filter((r) => r.dirty_count + r.staged_count + r.untracked_count > 0).length;
+  const runningContainers = snapshot.containers.containers.filter(
+    (c) => c.state === "running",
+  ).length;
+  const dirtyRepos = snapshot.repos.filter(
+    (r) => r.dirty_count + r.staged_count + r.untracked_count > 0,
+  ).length;
   const loadedModels = snapshot.ollama.loaded.length;
 
   const badge = (id: ViewId): { n: number; hot?: boolean } | undefined => {
-    if (id === "containers" && runningContainers) return { n: runningContainers };
-    if (id === "repositories" && dirtyRepos) return { n: dirtyRepos, hot: true };
+    if (id === "containers" && runningContainers)
+      return { n: runningContainers };
+    if (id === "repositories" && dirtyRepos)
+      return { n: dirtyRepos, hot: true };
     if (id === "intelligence" && loadedModels) return { n: loadedModels };
-    if (id === "processes" && snapshot.process_count) return { n: snapshot.process_count };
+    if (id === "processes" && snapshot.process_count)
+      return { n: snapshot.process_count };
     return undefined;
   };
 
   const connected = snapshot.bridge;
   const clockStr = clock.toLocaleTimeString("en-GB", { hour12: false });
-  const dateStr = clock.toLocaleDateString("en-GB", { weekday: "short", month: "short", day: "numeric" });
+  const dateStr = clock.toLocaleDateString("en-GB", {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+  });
 
   return (
     <div className={snapshot.settings.reduce_motion ? "app reduced" : "app"}>
@@ -156,25 +269,47 @@ export default function App() {
         <div className="brand">
           <Logomark size={22} />
           <span className="brand-name">sudotop</span>
-
         </div>
         <div className="workspace" title={snapshot.settings.workspace_name}>
-          <TerminalSquare size={12} color="#8996A5" /> {snapshot.settings.workspace_name}
+          <TerminalSquare size={12} color="#8996A5" />{" "}
+          {snapshot.settings.workspace_name}
         </div>
         <nav className="crumb" aria-label="Breadcrumb">
-          <span>/</span><b>{CRUMBS[view]}</b>
-          {focus && <><span>/</span><span>{focus}</span></>}
+          <span>/</span>
+          <b>{CRUMBS[view]}</b>
+          {focus && (
+            <>
+              <span>/</span>
+              <span>{focus}</span>
+            </>
+          )}
         </nav>
-        <button className="cmd-trigger" onClick={() => setPalette(true)} aria-label="Open command palette">
+        <button
+          className="cmd-trigger"
+          onClick={() => setPalette(true)}
+          aria-label="Open command palette"
+        >
           <TerminalSquare size={13} /> Search commands
           <kbd>⌘K</kbd>
         </button>
         <div className="top-right">
-          <span className="clock">{dateStr} {clockStr}</span>
+          <span className="clock">
+            {dateStr} {clockStr}
+          </span>
           <span className={`dot ${connected ? "ok" : "crit"}`} />
-          <span className="conn">{connected ? "Live" : hasNativeBridge() ? "Connecting" : "Preview"}</span>
-          <button className="btn sm" onClick={() => setCollapsed((c) => !c)} aria-label="Toggle navigation">
-            {collapsed ? <PanelLeftOpen size={14} /> : <PanelLeftClose size={14} />}
+          <span className="conn">
+            {connected ? "Live" : hasNativeBridge() ? "Connecting" : "Preview"}
+          </span>
+          <button
+            className="btn sm"
+            onClick={() => setCollapsed((c) => !c)}
+            aria-label="Toggle navigation"
+          >
+            {collapsed ? (
+              <PanelLeftOpen size={14} />
+            ) : (
+              <PanelLeftClose size={14} />
+            )}
           </button>
         </div>
       </header>
@@ -184,40 +319,96 @@ export default function App() {
           {NAV.map(({ id, label, icon: Icon }) => {
             const b = badge(id);
             return (
-              <button key={id} className={`rail-btn ${view === id ? "active" : ""}`} onClick={() => navigate(id)} title={collapsed ? label : undefined}>
+              <button
+                key={id}
+                className={`rail-btn ${view === id ? "active" : ""}`}
+                onClick={() => navigate(id)}
+                title={collapsed ? label : undefined}
+              >
                 <Icon size={15} />
                 {!collapsed && <span>{label}</span>}
-                {!collapsed && b && <span className={`badge ${b.hot ? "hot" : ""}`}>{b.n}</span>}
+                {!collapsed && b && (
+                  <span className={`badge ${b.hot ? "hot" : ""}`}>{b.n}</span>
+                )}
               </button>
             );
           })}
           <div className="rail-foot">
             <div className="rail-btn" style={{ cursor: "default" }}>
               <MemoryStick size={15} />
-              {!collapsed && <span className="mono" style={{ fontSize: 11.5 }}>{fmtPct(snapshot.memory.total_bytes ? (snapshot.memory.used_bytes / snapshot.memory.total_bytes) * 100 : null)} MEM</span>}
+              {!collapsed && (
+                <span className="mono" style={{ fontSize: 11.5 }}>
+                  {fmtPct(
+                    snapshot.memory.total_bytes
+                      ? (snapshot.memory.used_bytes /
+                          snapshot.memory.total_bytes) *
+                          100
+                      : null,
+                  )}{" "}
+                  MEM
+                </span>
+              )}
             </div>
           </div>
         </aside>
 
         <main className="main">
-          {warning && <p className="warning" role="alert">Sampling paused · {warning} · retrying</p>}
-          {view === "overview" && (
-            <Overview snapshot={snapshot} history={history} events={events} rangeSecs={rangeSecs} onRange={setRangeSecs}
-              onNavigate={navigate} onSelectEvent={selectEvent} focusTs={focusTs} onClearFocus={() => setFocusTs(undefined)} power={focus==="power"} />
+          {warning && (
+            <p className="warning" role="alert">
+              Sampling paused · {warning} · retrying
+            </p>
           )}
-          {view === "machine" && <Machine snapshot={snapshot} history={history} focus={focus} />}
-          {view === "intelligence" && <Intelligence snapshot={snapshot} history={history} focus={focus} />}
+          {view === "overview" && (
+            <Overview
+              snapshot={snapshot}
+              history={history}
+              events={events}
+              rangeSecs={rangeSecs}
+              onRange={setRangeSecs}
+              onNavigate={navigate}
+              onSelectEvent={selectEvent}
+              focusTs={focusTs}
+              onClearFocus={() => setFocusTs(undefined)}
+              power={focus === "power"}
+            />
+          )}
+          {view === "machine" && (
+            <Machine snapshot={snapshot} history={history} focus={focus} />
+          )}
+          {view === "intelligence" && (
+            <Intelligence snapshot={snapshot} history={history} focus={focus} />
+          )}
           {view === "repositories" && <Repositories snapshot={snapshot} />}
           {view === "containers" && <Containers snapshot={snapshot} />}
           {view === "processes" && <Processes snapshot={snapshot} />}
           {view === "infrastructure" && <Infrastructure snapshot={snapshot} />}
-          {view === "activity" && <Activity events={events} rangeSecs={rangeSecs} onRange={setRangeSecs} onSelectEvent={selectEvent} />}
-          {view === "settings" && <Settings snapshot={snapshot} onSaved={() => void refreshSnapshot()} />}
+          {view === "activity" && (
+            <Activity
+              events={events}
+              rangeSecs={rangeSecs}
+              onRange={setRangeSecs}
+              onSelectEvent={selectEvent}
+            />
+          )}
+          {view === "settings" && (
+            <Settings
+              snapshot={snapshot}
+              onSaved={() => void refreshSnapshot()}
+            />
+          )}
         </main>
       </div>
 
       <footer className="statusbar">
-        {connected ? <><span className="dot ok" /> NATIVE BRIDGE</> : <><span className="dot crit" /> PREVIEW MODE - RUN TAURI</>}
+        {connected ? (
+          <>
+            <span className="dot ok" /> NATIVE BRIDGE
+          </>
+        ) : (
+          <>
+            <span className="dot crit" /> PREVIEW MODE - RUN TAURI
+          </>
+        )}
         <span className="sep" />
         <span>CPU {fmtPct(snapshot.cpu_pct, 1)}</span>
         <span>MEM {snapshot.memory.pressure.toUpperCase()}</span>
@@ -235,7 +426,11 @@ export default function App() {
         </span>
       </footer>
 
-      <CommandPalette open={palette} onClose={() => setPalette(false)} onRun={runCommand} />
+      <CommandPalette
+        open={palette}
+        onClose={() => setPalette(false)}
+        onRun={runCommand}
+      />
     </div>
   );
 }
