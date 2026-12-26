@@ -1,6 +1,6 @@
 use std::os::unix::process::CommandExt;
 use std::{
-    io::{Read, Write},
+    io::Read,
     process::{Command, Stdio},
     thread,
     time::{Duration, Instant},
@@ -9,7 +9,7 @@ use std::{
 // Only callers with a fixed executable and argument schema can reach this helper.
 pub fn output(
     cmd: &mut Command,
-    input: Option<&[u8]>,
+    include_stderr: bool,
     timeout: u64,
     limit: u64,
 ) -> Result<String, String> {
@@ -20,11 +20,7 @@ pub fn output(
             "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin",
         )
         .process_group(0)
-        .stdin(if input.is_some() {
-            Stdio::piped()
-        } else {
-            Stdio::null()
-        })
+        .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
@@ -38,10 +34,10 @@ pub fn output(
         })
     };
     let stdout = reader(Box::new(child.stdout.take().unwrap()), limit);
-    let stderr = reader(Box::new(child.stderr.take().unwrap()), 8192);
-    if let Some(data) = input {
-        let _ = child.stdin.take().unwrap().write_all(data);
-    }
+    let stderr = reader(
+        Box::new(child.stderr.take().unwrap()),
+        if include_stderr { limit } else { 8192 },
+    );
     loop {
         if let Some(status) = child.try_wait().map_err(|e| e.to_string())? {
             let out = stdout.join().unwrap_or_default();
@@ -51,6 +47,9 @@ pub fn output(
             }
             if !status.success() {
                 return Err(err.lines().next().unwrap_or("Command failed").to_string());
+            }
+            if include_stderr && !err.is_empty() {
+                return Ok(format!("{out}\n{err}"));
             }
             return Ok(out);
         }
@@ -66,5 +65,5 @@ pub fn output(
     }
 }
 pub fn run(program: &str, args: &[&str]) -> Result<String, String> {
-    output(Command::new(program).args(args), None, 4, 2_000_000)
+    output(Command::new(program).args(args), false, 4, 2_000_000)
 }

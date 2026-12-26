@@ -23,7 +23,7 @@ fn git(dir: &Path, args: &[&str]) -> Result<String> {
             "core.quotePath=false",
         ])
         .args(args);
-    output(&mut cmd, None, 4, 2_000_000)
+    output(&mut cmd, false, 4, 2_000_000)
 }
 pub fn roots(paths: &[String]) -> Result<Vec<String>> {
     let mut out = BTreeSet::new();

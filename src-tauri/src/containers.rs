@@ -68,7 +68,7 @@ fn valid_id(id: &str) -> bool {
             .all(|c| c.is_ascii_alphanumeric() || b"._-".contains(&c))
 }
 fn docker_rows(args: &[&str]) -> Result<Vec<Value>> {
-    rows(&output(docker()?.args(args), None, 4, 2_000_000)?)
+    rows(&output(docker()?.args(args), false, 4, 2_000_000)?)
 }
 fn docker_inventory(out: &mut ContainersStatus) -> Result<()> {
     let list = docker_rows(&["ps", "-a", "--format", "json"])?;
@@ -237,7 +237,7 @@ pub fn logs(source: &str, id: &str, known: &ContainersStatus) -> Result<String> 
     match source {
         "docker" => output(
             docker()?.args(["logs", "--tail", "120", id]),
-            None,
+            true,
             4,
             500_000,
         ),

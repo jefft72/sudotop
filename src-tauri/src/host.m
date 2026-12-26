@@ -11,8 +11,10 @@ static NSArray *processorTicks(void) {
     processor_info_array_t data = NULL;
     mach_msg_type_number_t words = 0;
     natural_t count = 0;
-    if (host_processor_info(mach_host_self(), PROCESSOR_CPU_LOAD_INFO, &count,
-                            &data, &words) != KERN_SUCCESS) return @[];
+    mach_port_t host = mach_host_self();
+    kern_return_t status = host_processor_info(host, PROCESSOR_CPU_LOAD_INFO, &count, &data, &words);
+    mach_port_deallocate(mach_task_self(), host);
+    if (status != KERN_SUCCESS) return @[];
     NSMutableArray *ticks = [NSMutableArray array];
     processor_cpu_load_info_t loads = (processor_cpu_load_info_t)data;
     for (unsigned i = 0; i < count; i++) {
@@ -70,8 +72,10 @@ static NSArray *diskBytes(void) {
 static NSDictionary *memoryInfo(void) {
     vm_statistics64_data_t vm = {0};
     mach_msg_type_number_t count = HOST_VM_INFO64_COUNT;
-    if (host_statistics64(mach_host_self(), HOST_VM_INFO64,
-                          (host_info64_t)&vm, &count) != KERN_SUCCESS) return nil;
+    mach_port_t host = mach_host_self();
+    kern_return_t status = host_statistics64(host, HOST_VM_INFO64, (host_info64_t)&vm, &count);
+    mach_port_deallocate(mach_task_self(), host);
+    if (status != KERN_SUCCESS) return nil;
     int level = 0;
     size_t n = sizeof(level);
     sysctlbyname("kern.memorystatus_vm_pressure_level", &level, &n, NULL, 0);

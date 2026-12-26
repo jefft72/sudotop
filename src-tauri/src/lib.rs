@@ -77,7 +77,7 @@ struct App {
     ai: Cache<OllamaStatus>,
     repos: Cache<Vec<RepoSummary>>,
     containers: Cache<ContainersStatus>,
-    benchmark: Mutex<()>,
+    benchmark: Arc<Mutex<()>>,
 }
 #[tauri::command]
 async fn get_snapshot(app: State<'_, App>) -> Result<Snapshot> {
@@ -145,11 +145,13 @@ async fn run_benchmark(
     num_predict: i64,
 ) -> Result<BenchmarkResult> {
     let url = lock(&app.db).settings()?.ollama_url;
-    let _guard = app
-        .benchmark
-        .try_lock()
-        .map_err(|_| "Benchmark already running")?;
-    let result = ollama::benchmark(&url, model, prompt, num_predict)?;
+    let gate = app.benchmark.clone();
+    let result = tauri::async_runtime::spawn_blocking(move || {
+        let _guard = gate.try_lock().map_err(|_| "Benchmark already running")?;
+        ollama::benchmark(&url, model, prompt, num_predict)
+    })
+    .await
+    .map_err(|e| e.to_string())??;
     lock(&app.db).bench(result)
 }
 
@@ -206,7 +208,7 @@ pub fn run() {
                 repos: slot(vec![]),
                 containers: slot(ContainersStatus::default()),
                 ai: slot(OllamaStatus::unavailable(url, "Connecting")),
-                benchmark: Mutex::new(()),
+                benchmark: Arc::new(Mutex::new(())),
             });
             Ok(())
         })

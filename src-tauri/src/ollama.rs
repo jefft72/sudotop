@@ -169,8 +169,11 @@ pub fn benchmark(url: &str, name: String, prompt: String, tokens: i64) -> Result
             "options":{"num_predict":tokens,"num_ctx":2048,"temperature":0}
         }))
         .map_err(|e| e.to_string())?;
+    parse_stream(response.into_body().into_reader(), start, name)
+}
+fn parse_stream(reader: impl Read, start: Instant, name: String) -> Result<BenchmarkResult> {
     let mut first = None;
-    for line in BufReader::new(response.into_body().into_reader().take(2_000_000)).lines() {
+    for line in BufReader::new(reader.take(2_000_000)).lines() {
         let v: Value =
             serde_json::from_str(&line.map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
         if let Some(e) = field(&v, "error") {
@@ -229,6 +232,22 @@ mod tests {
     #[test]
     fn refuses_unbounded_requests() {
         assert!(benchmark("", "m".into(), "x".into(), 9999).is_err())
+    }
+    #[test]
+    fn streamed_timings() {
+        let response=br#"{"thinking":"sample"}
+{"done":true,"prompt_eval_count":8,"eval_count":5,"prompt_eval_duration":200000000,"eval_duration":500000000,"total_duration":900000000}
+"#;
+        let b = parse_stream(response.as_slice(), Instant::now(), "test".into()).unwrap();
+        assert_eq!(b.tokens_per_sec, 10.0);
+        assert_eq!(b.prompt_tokens_per_sec, 40.0);
+        assert!(b.time_to_first_token_ms.is_some());
+        assert!(parse_stream(
+            br#"{"done":true}"#.as_slice(),
+            Instant::now(),
+            "test".into()
+        )
+        .is_err());
     }
     #[test]
     fn metadata() {

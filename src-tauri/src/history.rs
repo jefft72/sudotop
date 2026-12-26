@@ -64,13 +64,11 @@ impl Store {
             net_out_bps: s.net_out_bps,
             battery_pct: s.battery.percent,
             cores: s.cores.clone(),
-            model_bytes: s.ollama.reachable.then(|| {
-                s.ollama
-                    .loaded
-                    .iter()
-                    .filter_map(|m| m.size_vram_bytes)
-                    .sum()
-            }),
+            model_bytes: if s.ollama.reachable {
+                s.ollama.loaded.iter().map(|m| m.size_vram_bytes).sum()
+            } else {
+                None
+            },
         };
         let tx = self.db.transaction().map_err(err)?;
         tx.execute(
@@ -182,6 +180,28 @@ fn changes(old: Option<&Snapshot>, s: &Snapshot) -> Vec<Event> {
         )];
     };
     let mut out = Vec::new();
+    if s.ts - p.ts > 60 {
+        out.push((
+            "system",
+            "Monitoring resumed".into(),
+            format!("{} min between samples", (s.ts - p.ts) / 60),
+            "info",
+        ));
+    }
+    if p.hardware.thermal != s.hardware.thermal {
+        if let Some(state) = &s.hardware.thermal {
+            out.push((
+                "thermal",
+                format!("Thermal state · {state}"),
+                "macOS thermal pressure".into(),
+                match state.as_str() {
+                    "Serious" => "warn",
+                    "Critical" => "critical",
+                    _ => "info",
+                },
+            ));
+        }
+    }
     if p.memory.pressure != s.memory.pressure {
         out.push((
             "memory",
