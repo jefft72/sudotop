@@ -1,3 +1,4 @@
+mod containers;
 mod git;
 mod history;
 mod machine;
@@ -75,6 +76,7 @@ struct App {
     monitor: Mutex<machine::Monitor>,
     ai: Cache<OllamaStatus>,
     repos: Cache<Vec<RepoSummary>>,
+    containers: Cache<ContainersStatus>,
     benchmark: Mutex<()>,
 }
 #[tauri::command]
@@ -85,7 +87,8 @@ async fn get_snapshot(app: State<'_, App>) -> Result<Snapshot> {
     let ai = read_cached(&app.ai, 5, move |old| ollama::poll(&url, &old));
     let roots = settings.repo_roots.clone();
     let repos = read_cached(&app.repos, 30, move |old| git::scan(&roots, &old));
-    let snap = monitor.sample(settings, ai, ContainersStatus::default(), repos)?;
+    let runtimes = read_cached(&app.containers, 30, |_| containers::inventory());
+    let snap = monitor.sample(settings, ai, runtimes, repos)?;
     lock(&app.db).record(&snap)?;
     Ok(snap)
 }
@@ -173,6 +176,23 @@ async fn repo_detail(app: State<'_, App>, path: String) -> Result<RepoDetail> {
         .map_err(|e| e.to_string())?
 }
 
+#[tauri::command]
+async fn get_containers(app: State<'_, App>) -> Result<ContainersStatus> {
+    let result = tauri::async_runtime::spawn_blocking(containers::inventory)
+        .await
+        .map_err(|e| e.to_string())?;
+    reset(&app.containers, result.clone());
+    lock(&app.containers).updated = Some(Instant::now());
+    Ok(result)
+}
+#[tauri::command]
+async fn container_logs(app: State<'_, App>, source: String, id: String) -> Result<String> {
+    let known = lock(&app.containers).value.clone();
+    tauri::async_runtime::spawn_blocking(move || containers::logs(&source, &id, &known))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
 pub fn run() {
     tauri::Builder::default()
         .setup(|app| {
@@ -184,6 +204,7 @@ pub fn run() {
                 db: Mutex::new(store),
                 monitor: Mutex::default(),
                 repos: slot(vec![]),
+                containers: slot(ContainersStatus::default()),
                 ai: slot(OllamaStatus::unavailable(url, "Connecting")),
                 benchmark: Mutex::new(()),
             });
@@ -199,6 +220,8 @@ pub fn run() {
             run_benchmark,
             scan_repos,
             repo_detail,
+            get_containers,
+            container_logs,
             list_benchmarks
         ])
         .run(tauri::generate_context!())

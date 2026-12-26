@@ -67,3 +67,10 @@
 .commit-strip {height:56px;display:flex;align-items:end;gap:3px}
 .commit-strip span {flex:1}
 summary {cursor:pointer;color:var(--accent);padding:6px 0}
+.route{display:flex;align-items:center;gap:12px;padding:8px 0;font:12px var(--mono)}
+.route span{display:flex;align-items:center;gap:12px;color:var(--quiet,var(--text2));flex:1}
+.route span:before,.route span:after{content:"";height:1px;background:var(--border);flex:1}
+.link{color:var(--accent-hi)}
+.link:hover{text-decoration:underline}
+.panel+.panel{margin-top:12px}
+.two>.panel+.panel,.model-tables>.panel+.panel{margin-top:0}

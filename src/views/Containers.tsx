@@ -8,6 +8,7 @@ import { fmtBytes, fmtUptime } from "../lib/format";
 export default function Containers({ snapshot: s }: { snapshot: Snapshot }) {
   const [status, setStatus] = useState<ContainersStatus>(s.containers);
   const [logs, setLogs] = useState<{ c: ContainerInfo; text: string } | null>(null);
+  const [selected, setSelected] = useState<string>();
   const [loading, setLoading] = useState(false);
 
   useEffect(() => { setStatus(s.containers); }, [s.containers]);
@@ -20,17 +21,24 @@ export default function Containers({ snapshot: s }: { snapshot: Snapshot }) {
   }
   async function showLogs(c: ContainerInfo) {
     setLogs({ c, text: "Loading..." });
-    setLogs({ c, text: await api.containerLogs(c.source, c.id) });
+    const text=await api.containerLogs(c.source, c.id);
+    setLogs(prev=>prev?.c===c?{c,text}:prev);
   }
 
+  useEffect(() => {
+    const close=(e:KeyboardEvent)=>{ if (e.key==="Escape") setLogs(null) };
+    window.addEventListener("keydown",close);
+    return ()=>window.removeEventListener("keydown",close);
+  }, []);
+  const current=status.containers.find(c=>c.source+":"+c.id===selected);
   const running = status.containers.filter((c) => c.state === "running" || c.status.toLowerCase().includes("up"));
 
   return (
     <div className="rise">
       <div className="view-head">
         <h1>Containers</h1>
-        <p>Read-only - {running.length} running - {status.containers.length} total - sudotop never starts, stops, or deletes containers</p>
-        <span style={{ marginLeft: "auto" }}><button className="btn" onClick={() => void refresh()} disabled={loading}><RefreshCw size={13} /> {loading ? "Refreshing" : "Refresh"}</button></span>
+        <p>Read-only - {running.length} running - {status.containers.length} total</p>
+        <span style={{ marginLeft: "auto" }}><button className="btn" onClick={() => void refresh()} disabled={!s.bridge || loading}><RefreshCw size={13} /> {loading ? "Refreshing" : "Refresh"}</button></span>
       </div>
       {!s.bridge && <div style={{ marginBottom: 12 }}><NoBridge /></div>}
 
@@ -50,7 +58,7 @@ export default function Containers({ snapshot: s }: { snapshot: Snapshot }) {
           <table className="tbl"><thead><tr><th>Name</th><th>Image</th><th>Source</th><th>Status</th><th>Uptime</th><th>CPU</th><th>Memory</th><th>Ports</th><th></th></tr></thead>
           <tbody>{status.containers.map((c) => (
             <tr key={`${c.source}:${c.id}`}>
-              <td className="mono">{c.name}</td><td className="mono">{c.image}</td><td className="num">{c.source}</td>
+              <td className="mono"><button className="link" onClick={()=>setSelected(c.source+":"+c.id)}>{c.name}</button></td><td className="mono">{c.image}</td><td className="num">{c.source}</td>
               <td>{c.state === "running" || c.status.toLowerCase().includes("up") ? <span className="chip ok">RUNNING</span> : <span className="chip">{c.status}</span>}</td>
               <td className="num">{fmtUptime(c.uptime_secs)}</td>
               <td className="num">{c.cpu_pct === null || c.cpu_pct === undefined ? "-" : `${c.cpu_pct.toFixed(1)}%`}</td>
@@ -62,6 +70,14 @@ export default function Containers({ snapshot: s }: { snapshot: Snapshot }) {
         )}
       </Panel>
 
+      {current && <Panel title={current.name} right={<button className="btn sm" onClick={()=>setSelected(undefined)}>Close</button>}>
+        <dl className="kv"><dt>Container ID</dt><dd>{current.id}</dd>
+          <dt>CPU limit</dt><dd>{current.cpu_limit ?? "Unreported"}</dd><dt>Memory limit</dt><dd>{fmtBytes(current.memory_limit)}</dd>
+          <dt>Runtime</dt><dd>{current.source}</dd><dt>Image</dt><dd>{current.image}</dd></dl>
+      </Panel>}
+      {running.some(c=>c.ports.length>0) && <Panel title="Published ports">
+        {running.flatMap(c=>c.ports.map(p=><div key={c.id+p} className="route"><b>{c.source}</b><span>{p}</span><b>{c.name}</b></div>))}
+      </Panel>}
       <Panel title="Images" icon={Boxes}>
         {status.images.length === 0 ? <div className="empty"><b>No images listed</b>Images appear when a runtime reports them.</div> : (
           <table className="tbl"><thead><tr><th>Image</th><th>Source</th><th>Size</th></tr></thead>
@@ -76,7 +92,7 @@ export default function Containers({ snapshot: s }: { snapshot: Snapshot }) {
               <b className="mono" style={{ fontSize: 13 }}>{logs.c.name} - logs</b>
               <button className="btn sm" onClick={() => setLogs(null)}>Close</button>
             </div>
-            <pre className="log">{logs.text}</pre>
+            <pre className="log">{logs.text || "No recent log lines"}</pre>
           </div>
         </div>
       )}

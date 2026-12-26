@@ -80,6 +80,8 @@ export interface OllamaStatus {
 }
 
 export interface ContainerInfo {
+  memory_limit: number | null;
+  cpu_limit: number | null;
   id: string;
   name: string;
   image: string;

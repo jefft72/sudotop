@@ -155,6 +155,8 @@ impl OllamaStatus {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ContainerInfo {
+    pub cpu_limit: Option<f64>,
+    pub memory_limit: Option<u64>,
     pub id: String,
     pub name: String,
     pub image: String,
