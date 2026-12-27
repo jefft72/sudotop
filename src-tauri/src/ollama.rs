@@ -2,6 +2,7 @@ use crate::{history::Result, models::*, now};
 use serde_json::{json, Value};
 use std::{
     io::{BufRead, BufReader, Read},
+    sync::atomic::{AtomicBool, Ordering},
     time::{Duration, Instant},
 };
 use ureq::Agent;
@@ -142,8 +143,37 @@ pub fn poll(url: &str, old: &OllamaStatus) -> OllamaStatus {
 }
 
 pub fn benchmark(url: &str, name: String, prompt: String, tokens: i64) -> Result<BenchmarkResult> {
-    if ![16, 32, 64, 128].contains(&tokens) || prompt.trim().is_empty() || prompt.len() > 2048 {
+    if ![16, 32, 64, 128].contains(&tokens) {
         return Err("Choose a token preset and a prompt up to 2048 bytes".into());
+    }
+    generate(url, name, prompt, tokens, None).map(|g| g.metrics)
+}
+
+pub fn coding_task(
+    url: &str,
+    name: String,
+    prompt: String,
+    stop: &AtomicBool,
+) -> Result<Generation> {
+    generate(url, name, prompt, 1024, Some(stop))
+}
+
+fn check_stop(stop: Option<&AtomicBool>) -> Result<()> {
+    if stop.is_some_and(|s| s.load(Ordering::Relaxed)) {
+        return Err("Coding run stopped".into());
+    }
+    Ok(())
+}
+
+fn generate(
+    url: &str,
+    name: String,
+    prompt: String,
+    tokens: i64,
+    stop: Option<&AtomicBool>,
+) -> Result<Generation> {
+    if prompt.trim().is_empty() || prompt.len() > 2048 {
+        return Err("Enter a prompt up to 2048 bytes".into());
     }
     let url = local_url(url)?;
     let tags = request(&agent(3), &format!("{url}/api/tags"), None)?;
@@ -157,23 +187,51 @@ pub fn benchmark(url: &str, name: String, prompt: String, tokens: i64) -> Result
     }) {
         return Err("Select an installed local model".into());
     }
-    let ps = request(&agent(3), &format!("{url}/api/ps"), None)?;
-    if !ps["models"].as_array().is_some_and(Vec::is_empty) {
-        return Err("Wait for resident models to unload before benchmarking".into());
+    let coding = stop.is_some();
+    let guard = agent(3);
+    let wait = Instant::now();
+    loop {
+        check_stop(stop)?;
+        let ps = request(&guard, &format!("{url}/api/ps"), None)?;
+        let loaded = ps["models"]
+            .as_array()
+            .ok_or("Cannot verify loaded models")?;
+        if loaded.is_empty() {
+            break;
+        }
+        // A previous task may still be unloading. Never evict someone else's model.
+        if !coding || wait.elapsed() >= Duration::from_secs(6) {
+            return Err("Wait for resident models to unload before benchmarking".into());
+        }
+        std::thread::sleep(Duration::from_millis(350));
     }
-    let start = Instant::now();
-    let response = agent(90)
-        .post(format!("{url}/api/generate"))
-        .send_json(json!({
-            "model":name,"prompt":prompt,"stream":true,"keep_alive":0,
-            "options":{"num_predict":tokens,"num_ctx":2048,"temperature":0}
-        }))
-        .map_err(|e| e.to_string())?;
-    parse_stream(response.into_body().into_reader(), start, name)
+    let (response, resources) = crate::resources::measure(|| {
+        check_stop(stop)?;
+        let start = Instant::now();
+        let ctx = if coding { 4096 } else { 2048 };
+        let response = agent(90)
+            .post(format!("{url}/api/generate"))
+            .send_json(json!({
+                "model":name,"prompt":prompt,"stream":true,"keep_alive":0,
+                "options":{"num_predict":tokens,"num_ctx":ctx,"temperature":0}
+            }))
+            .map_err(|e| e.to_string())?;
+        parse_stream(response.into_body().into_reader(), start, name, stop)
+    });
+    let mut generated = response?;
+    generated.metrics.resources = resources;
+    Ok(generated)
 }
-fn parse_stream(reader: impl Read, start: Instant, name: String) -> Result<BenchmarkResult> {
+fn parse_stream(
+    reader: impl Read,
+    start: Instant,
+    name: String,
+    stop: Option<&AtomicBool>,
+) -> Result<Generation> {
     let mut first = None;
+    let mut answer = String::new();
     for line in BufReader::new(reader.take(2_000_000)).lines() {
+        check_stop(stop)?;
         let v: Value =
             serde_json::from_str(&line.map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
         if let Some(e) = field(&v, "error") {
@@ -181,6 +239,14 @@ fn parse_stream(reader: impl Read, start: Instant, name: String) -> Result<Bench
         }
         if first.is_none() && (field(&v, "response").is_some() || field(&v, "thinking").is_some()) {
             first = Some(start.elapsed().as_secs_f64() * 1000.)
+        }
+        if stop.is_some() {
+            if let Some(text) = field(&v, "response") {
+                if answer.len() + text.len() > 32768 {
+                    return Err("Coding answer too long".into());
+                }
+                answer.push_str(&text);
+            }
         }
         if v["done"] != true {
             continue;
@@ -195,18 +261,23 @@ fn parse_stream(reader: impl Read, start: Instant, name: String) -> Result<Bench
         let eval_count = metric("eval_count")?;
         let eval_ns = metric("eval_duration")?;
         let prompt_eval_ns = metric("prompt_eval_duration")?;
-        return Ok(BenchmarkResult {
-            id: 0,
-            ts: now(),
-            model: name,
-            prompt_tokens,
-            eval_count,
-            eval_ns,
-            prompt_eval_ns,
-            total_duration_ns: metric("total_duration")?,
-            tokens_per_sec: eval_count as f64 * 1e9 / eval_ns as f64,
-            prompt_tokens_per_sec: prompt_tokens as f64 * 1e9 / prompt_eval_ns as f64,
-            time_to_first_token_ms: first,
+        return Ok(Generation {
+            answer,
+            truncated: v["done_reason"] == "length",
+            metrics: BenchmarkResult {
+                id: 0,
+                ts: now(),
+                model: name,
+                prompt_tokens,
+                eval_count,
+                eval_ns,
+                prompt_eval_ns,
+                total_duration_ns: metric("total_duration")?,
+                tokens_per_sec: eval_count as f64 * 1e9 / eval_ns as f64,
+                prompt_tokens_per_sec: prompt_tokens as f64 * 1e9 / prompt_eval_ns as f64,
+                time_to_first_token_ms: first,
+                resources: Resources::default(),
+            },
         });
     }
     Err("No completion metrics received".into())
@@ -238,17 +309,63 @@ mod tests {
         let response=br#"{"thinking":"sample"}
 {"done":true,"prompt_eval_count":8,"eval_count":5,"prompt_eval_duration":200000000,"eval_duration":500000000,"total_duration":900000000}
 "#;
-        let b = parse_stream(response.as_slice(), Instant::now(), "test".into()).unwrap();
+        let b = parse_stream(response.as_slice(), Instant::now(), "test".into(), None)
+            .unwrap()
+            .metrics;
         assert_eq!(b.tokens_per_sec, 10.0);
         assert_eq!(b.prompt_tokens_per_sec, 40.0);
         assert!(b.time_to_first_token_ms.is_some());
         assert!(parse_stream(
             br#"{"done":true}"#.as_slice(),
             Instant::now(),
-            "test".into()
+            "test".into(),
+            None
         )
         .is_err());
     }
+    #[test]
+    fn grades_only_output_and_discards_code_before_storage() {
+        let stream = br#"{"thinking":"private"}
+{"response":"function solve"}
+{"response":"() {}","done_reason":"length","done":true,"prompt_eval_count":8,"eval_count":5,"prompt_eval_duration":2,"eval_duration":3,"total_duration":5}
+"#;
+        let stop = AtomicBool::new(false);
+        let attempt = || {
+            parse_stream(
+                stream.as_slice(),
+                Instant::now(),
+                "local".into(),
+                Some(&stop),
+            )
+        };
+        let result = attempt().unwrap();
+        assert_eq!(result.answer, "function solve() {}");
+        assert!(result.truncated);
+        let task = || GradedTask {
+            metrics: result.metrics.clone(),
+            truncated: true,
+            tests: [Verdict::Wrong; 5],
+        };
+        let mut store =
+            crate::history::Store::open(rusqlite::Connection::open_in_memory().unwrap()).unwrap();
+        let run = || CodingRun {
+            version: 1,
+            tasks: std::array::from_fn(|_| task()),
+        };
+        let mut bad = run();
+        bad.tasks[1].metrics.model = "other".into();
+        assert!(store.save_coding_run(bad).is_err());
+        for _ in 0..51 {
+            store.save_coding_run(run()).unwrap();
+        }
+        let history = store.coding_runs().unwrap();
+        assert_eq!(history.len(), 50);
+        let saved = serde_json::to_string(&history).unwrap();
+        assert!(!saved.contains("private") && !saved.contains("function solve"));
+        stop.store(true, Ordering::Relaxed);
+        assert!(attempt().err().unwrap().contains("stopped"));
+    }
+
     #[test]
     fn metadata() {
         let m = model(

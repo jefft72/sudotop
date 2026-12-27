@@ -113,6 +113,15 @@ static NSDictionary *gpuInfo(void) {
     return sample[@"utilization"] ? sample : nil;
 }
 
+// Keep benchmark polling independent from UI updates and expensive I/O counters.
+int sudotop_benchmark_sample(uint64_t *used) {
+    @autoreleasepool {
+        NSDictionary *memory = memoryInfo();
+        *used = [memory[@"used_bytes"] unsignedLongLongValue];
+        return (int)NSProcessInfo.processInfo.thermalState;
+    }
+}
+
 // Return a single owned UTF-8 buffer. No Objective-C references cross the FFI.
 char *sudotop_read(void) {
     @autoreleasepool {

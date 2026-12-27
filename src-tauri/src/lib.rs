@@ -5,6 +5,7 @@ mod machine;
 pub mod models;
 mod ollama;
 mod process;
+mod resources;
 
 use history::{Result, Store};
 use models::*;
@@ -78,6 +79,7 @@ struct App {
     repos: Cache<Vec<RepoSummary>>,
     containers: Cache<ContainersStatus>,
     benchmark: Arc<Mutex<()>>,
+    stop_coding: Arc<std::sync::atomic::AtomicBool>,
 }
 #[tauri::command]
 async fn get_snapshot(app: State<'_, App>) -> Result<Snapshot> {
@@ -156,6 +158,33 @@ async fn run_benchmark(
 }
 
 #[tauri::command]
+async fn run_coding_task(app: State<'_, App>, model: String, prompt: String) -> Result<Generation> {
+    let url = lock(&app.db).settings()?.ollama_url;
+    let gate = app.benchmark.clone();
+    let stop = app.stop_coding.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let _guard = gate.try_lock().map_err(|_| "Benchmark already running")?;
+        stop.store(false, std::sync::atomic::Ordering::Relaxed);
+        ollama::coding_task(&url, model, prompt, &stop)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+#[tauri::command]
+fn stop_coding_task(app: State<'_, App>) {
+    app.stop_coding
+        .store(true, std::sync::atomic::Ordering::Relaxed);
+}
+#[tauri::command]
+fn list_coding_runs(app: State<'_, App>) -> Result<Vec<CodingRun>> {
+    lock(&app.db).coding_runs()
+}
+#[tauri::command]
+fn save_coding_run(app: State<'_, App>, run: CodingRun) -> Result<()> {
+    lock(&app.db).save_coding_run(run)
+}
+
+#[tauri::command]
 async fn scan_repos(app: State<'_, App>) -> Result<Vec<RepoSummary>> {
     let roots = lock(&app.db).settings()?.repo_roots;
     let requested = roots.clone();
@@ -209,6 +238,7 @@ pub fn run() {
                 containers: slot(ContainersStatus::default()),
                 ai: slot(OllamaStatus::unavailable(url, "Connecting")),
                 benchmark: Arc::new(Mutex::new(())),
+                stop_coding: Arc::default(),
             });
             Ok(())
         })
@@ -220,6 +250,10 @@ pub fn run() {
             set_settings,
             refresh_ollama,
             run_benchmark,
+            run_coding_task,
+            stop_coding_task,
+            list_coding_runs,
+            save_coding_run,
             scan_repos,
             repo_detail,
             get_containers,

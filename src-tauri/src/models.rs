@@ -348,6 +348,56 @@ pub struct BenchmarkResult {
     pub tokens_per_sec: f64,
     pub prompt_tokens_per_sec: f64,
     pub time_to_first_token_ms: Option<f64>,
+    #[serde(default)]
+    pub resources: Resources,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct Resources {
+    pub baseline_bytes: Option<u64>,
+    pub peak_bytes: Option<u64>,
+    pub thermal_start: Option<Thermal>,
+    pub thermal_peak: Option<Thermal>,
+    pub thermal_end: Option<Thermal>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub enum Thermal {
+    Nominal,
+    Fair,
+    Serious,
+    Critical,
+}
+
+// The raw answer crosses the bridge once for grading. Only GradedTask is persisted.
+#[derive(Serialize)]
+pub struct Generation {
+    pub metrics: BenchmarkResult,
+    pub answer: String,
+    pub truncated: bool,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Verdict {
+    Pass,
+    Wrong,
+    Error,
+    Timeout,
+    NoCode,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct GradedTask {
+    pub metrics: BenchmarkResult,
+    pub truncated: bool,
+    pub tests: [Verdict; 5],
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct CodingRun {
+    pub version: u8,
+    pub tasks: [GradedTask; 4],
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

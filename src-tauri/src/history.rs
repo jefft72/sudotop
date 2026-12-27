@@ -21,6 +21,7 @@ impl Store {
         CREATE TABLE IF NOT EXISTS samples(ts INTEGER PRIMARY KEY, value TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS events(id INTEGER PRIMARY KEY,ts INTEGER,kind TEXT,title TEXT,detail TEXT,severity TEXT);
         CREATE INDEX IF NOT EXISTS event_times ON events(ts);
+        CREATE TABLE IF NOT EXISTS coding_runs(id INTEGER PRIMARY KEY,ts INTEGER,value TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS benchmarks(id INTEGER PRIMARY KEY,ts INTEGER,value TEXT);").map_err(err)?;
         Ok(Self {
             db,
@@ -144,6 +145,34 @@ impl Store {
             })
             .map_err(err)?;
         rows.collect::<rusqlite::Result<_>>().map_err(err)
+    }
+    pub fn coding_runs(&self) -> Result<Vec<CodingRun>> {
+        self.values(
+            "SELECT value FROM coding_runs ORDER BY id DESC LIMIT 50",
+            [],
+        )
+    }
+    pub fn save_coding_run(&mut self, run: CodingRun) -> Result<()> {
+        let model = &run.tasks[0].metrics.model;
+        if run.version != 1
+            || model.is_empty()
+            || model.len() > 256
+            || run.tasks.iter().any(|task| task.metrics.model != *model)
+        {
+            return Err("Expected one model and one suite version per run".into());
+        }
+        let tx = self.db.transaction().map_err(err)?;
+        tx.execute(
+            "INSERT INTO coding_runs(ts,value) VALUES(?,?)",
+            params![now(), encoded(&run)?],
+        )
+        .map_err(err)?;
+        tx.execute(
+            "DELETE FROM coding_runs WHERE id <= (SELECT max(id)-50 FROM coding_runs)",
+            [],
+        )
+        .map_err(err)?;
+        tx.commit().map_err(err)
     }
     pub fn benchmarks(&self) -> Result<Vec<BenchmarkResult>> {
         self.values(
