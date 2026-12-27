@@ -197,7 +197,33 @@ export interface Settings {
   reduce_motion: boolean;
 }
 
+export type Thermal = "Nominal" | "Fair" | "Serious" | "Critical";
+export interface Resources {
+  baseline_bytes: number | null;
+  peak_bytes: number | null;
+  thermal_start: Thermal | null;
+  thermal_peak: Thermal | null;
+  thermal_end: Thermal | null;
+}
+export type Verdict = "pass" | "wrong" | "error" | "timeout" | "no_code";
+export interface Generation {
+  metrics: BenchmarkResult;
+  answer: string;
+  truncated: boolean;
+}
+export interface GradedTask {
+  metrics: BenchmarkResult;
+  truncated: boolean;
+  tests: Verdict[];
+}
+export type TokenLimit = 1024 | 2048;
+export interface CodingRun {
+  version: number;
+  token_limit: TokenLimit;
+  tasks: GradedTask[];
+}
 export interface BenchmarkResult {
+  resources: Resources;
   id: number;
   ts: number;
   model: string;

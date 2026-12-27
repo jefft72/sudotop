@@ -158,14 +158,19 @@ async fn run_benchmark(
 }
 
 #[tauri::command]
-async fn run_coding_task(app: State<'_, App>, model: String, prompt: String) -> Result<Generation> {
+async fn run_coding_task(
+    app: State<'_, App>,
+    model: String,
+    prompt: String,
+    token_limit: u16,
+) -> Result<Generation> {
     let url = lock(&app.db).settings()?.ollama_url;
     let gate = app.benchmark.clone();
     let stop = app.stop_coding.clone();
     tauri::async_runtime::spawn_blocking(move || {
         let _guard = gate.try_lock().map_err(|_| "Benchmark already running")?;
         stop.store(false, std::sync::atomic::Ordering::Relaxed);
-        ollama::coding_task(&url, model, prompt, &stop)
+        ollama::coding_task(&url, model, prompt, token_limit, &stop)
     })
     .await
     .map_err(|e| e.to_string())?

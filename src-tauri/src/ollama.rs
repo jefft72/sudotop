@@ -153,9 +153,13 @@ pub fn coding_task(
     url: &str,
     name: String,
     prompt: String,
+    token_limit: u16,
     stop: &AtomicBool,
 ) -> Result<Generation> {
-    generate(url, name, prompt, 1024, Some(stop))
+    if ![1024, 2048].contains(&token_limit) {
+        return Err("Choose a coding token preset".into());
+    }
+    generate(url, name, prompt, token_limit.into(), Some(stop))
 }
 
 fn check_stop(stop: Option<&AtomicBool>) -> Result<()> {
@@ -302,7 +306,13 @@ mod tests {
     }
     #[test]
     fn refuses_unbounded_requests() {
-        assert!(benchmark("", "m".into(), "x".into(), 9999).is_err())
+        assert!(benchmark("", "m".into(), "x".into(), 9999).is_err());
+        assert_eq!(
+            coding_task("", "m".into(), "x".into(), 9999, &AtomicBool::new(false))
+                .err()
+                .unwrap(),
+            "Choose a coding token preset"
+        );
     }
     #[test]
     fn streamed_timings() {
@@ -349,9 +359,17 @@ mod tests {
         let mut store =
             crate::history::Store::open(rusqlite::Connection::open_in_memory().unwrap()).unwrap();
         let run = || CodingRun {
+            token_limit: 1024,
             version: 1,
             tasks: std::array::from_fn(|_| task()),
         };
+        let mut legacy = serde_json::to_value(run()).unwrap();
+        legacy.as_object_mut().unwrap().remove("token_limit");
+        let restored: CodingRun = serde_json::from_value(legacy).unwrap();
+        assert_eq!(restored.token_limit, 1024);
+        let mut invalid = run();
+        invalid.token_limit = 128;
+        assert!(store.save_coding_run(invalid).is_err());
         let mut bad = run();
         bad.tasks[1].metrics.model = "other".into();
         assert!(store.save_coding_run(bad).is_err());

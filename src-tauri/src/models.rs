@@ -394,9 +394,15 @@ pub struct GradedTask {
     pub tests: [Verdict; 5],
 }
 
+fn default_coding_limit() -> u16 {
+    1024
+}
+
 #[derive(Debug, Serialize, Deserialize)]
 pub struct CodingRun {
     pub version: u8,
+    #[serde(default = "default_coding_limit")]
+    pub token_limit: u16,
     pub tasks: [GradedTask; 4],
 }
 

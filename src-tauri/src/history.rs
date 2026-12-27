@@ -155,6 +155,7 @@ impl Store {
     pub fn save_coding_run(&mut self, run: CodingRun) -> Result<()> {
         let model = &run.tasks[0].metrics.model;
         if run.version != 1
+            || ![1024, 2048].contains(&run.token_limit)
             || model.is_empty()
             || model.len() > 256
             || run.tasks.iter().any(|task| task.metrics.model != *model)

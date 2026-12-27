@@ -1,6 +1,9 @@
 import type {
   ActivityEvent,
   BenchmarkResult,
+  CodingRun,
+  Generation,
+  TokenLimit,
   ContainersStatus,
   HistorySample,
   OllamaStatus,
@@ -102,6 +105,12 @@ export const api = {
       return String(e);
     }
   },
+  runCodingTask: (model: string, prompt: string, tokenLimit: TokenLimit) =>
+    invoke<Generation>("run_coding_task", { model, prompt, tokenLimit }),
+  stopCodingTask: () => invoke<void>("stop_coding_task"),
+  saveCodingRun: (run: CodingRun) => invoke<void>("save_coding_run", { run }),
+  listCodingRuns: () =>
+    isTauri ? invoke<CodingRun[]>("list_coding_runs") : Promise.resolve([]),
   async listBenchmarks(): Promise<BenchmarkResult[]> {
     if (!isTauri) return [];
     try {
