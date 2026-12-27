@@ -18,6 +18,13 @@ test("recent commands lead the list without displacing other commands", () => {
   expect(new Set(results).size).toBe(COMMANDS.length);
 });
 
+test("coding benchmarks resolve from the command palette", () => {
+  expect(searchCommands("benchmark")[0]).toMatchObject({
+    view: "intelligence",
+    focus: "benchmark",
+  });
+});
+
 test("power history opens the battery series directly", () => {
   expect(searchCommands("power history")[0]).toMatchObject({
     view: "overview",

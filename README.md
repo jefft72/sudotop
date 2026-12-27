@@ -23,7 +23,7 @@ It leaves system developer settings untouched.
 
 - Press **⌘K**, type a command, then press Return.
   Use Tab to complete, the arrow keys to select, and Escape to dismiss.
-- Try `CPU`, `GPU`, `MEMORY`, `POWER HISTORY`, `AI COMPARE`, `GIT STATUS`, `PROCESSES` or `EVENTS`.
+- Try `CPU`, `GPU`, `MEMORY`, `POWER HISTORY`, `AI COMPARE`, `AI BENCHMARK`, `GIT STATUS`, `PROCESSES` or `EVENTS`.
 - Toggle series with the chart legend.
   Hover to inspect a sample.
   The left axis shows percentages and the right axis shows bytes per second.
@@ -36,6 +36,35 @@ It leaves system developer settings untouched.
 - Choose a five-second interval to reduce collection frequency.
   Hidden windows request one reading every ten seconds when macOS allows timers to run.
 
+## Coding benchmark
+
+Press **⌘K**, enter `AI BENCHMARK` and select one installed model or a pair to run sequentially.
+The app checks its isolated grader before enabling **Run suite** or **Run both**.
+Wait for any resident models to unload before starting.
+You can continue using the dashboard while a run is active.
+Stop requests take effect at a stream update or when the current request ends.
+
+JavaScript v1 covers deduplication, merging intervals, subarray sums and dependency ordering.
+Each challenge asks for a synchronous `solve(input)` function and has five hidden cases.
+Every passing case earns one point out of 20 and a solved challenge requires all five.
+Expand a row for the problem, individual verdicts, truncation and timing.
+Scores describe these four short tasks only.
+They do not measure repository editing or long agent sessions.
+
+Each task starts unloaded and requests a 4,096-token context, a 1,024 or 2,048 token generation limit and temperature zero.
+The comparison shows the latest complete run for each model at the selected limit.
+The budget includes reasoning, so a thinking model can hit its limit before returning code.
+Tokens per second uses total generated tokens divided by total generation time.
+Reported duration sums Ollama request times, including loads.
+The app samples whole-Mac RAM and macOS thermal pressure before, during and after each request at 500 ms intervals.
+Short peaks can be missed and other apps affect these readings.
+Thermal state uses macOS pressure categories.
+
+The grader runs in a dedicated worker using QuickJS compiled to WebAssembly.
+Each test gets a fresh runtime with an 8 MiB heap limit, a 256 KiB stack limit and a 150 ms interrupt deadline.
+The worker terminates after four seconds per challenge.
+The app stores the latest 50 complete coding reports locally, excluding prompts, answers and reasoning.
+
 ## Local data and limits
 
 Telemetry is read-only.
@@ -47,10 +76,11 @@ Package wattage is unavailable.
 Ollama discovery uses the loopback API at `http://127.0.0.1:11434` by default.
 Installed context capacity and active context are separate.
 Only an explicit benchmark requests generation.
-Each run checks for resident models first, requests 2,048 context tokens and 16 to 128 output tokens, sets a 90-second client timeout and requests unload after completion.
+Both benchmark modes check for resident models, set a 90-second timeout per request and request immediate unload after completion.
+The custom speed test requests 2,048 context tokens and 16 to 128 output tokens.
 The model server controls actual memory use and cancellation.
 The first-token timer includes model loading and the first response or reasoning chunk.
-The client saves timings and counts, excluding prompts and responses.
+The client saves timings, counts and resource readings, excluding prompts and responses.
 
 Git reads up to 64 repositories from configured paths and direct children.
 History displays the latest 100 commits and tracked changes against HEAD.

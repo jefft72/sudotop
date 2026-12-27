@@ -26,7 +26,12 @@ Battery state refreshes every five seconds, while profiler health data is cached
 The frontend invokes typed Tauri commands through `src/lib/api.ts`.
 The command palette searches a fixed registry.
 Ollama requests are restricted to loopback with proxy use and redirects disabled.
-Only the benchmark path requests generation and records timing results.
+Only the benchmark paths request generation.
+Both modes use the same Rust mutex, check the loaded-model list and request unload after each task.
+A scoped sampler records whole-host RAM and macOS thermal pressure independently of the UI refresh rate.
+Coding tasks send the final answer to a dedicated worker that runs a fresh QuickJS WebAssembly runtime per test.
+The worker compares the result outside the guest, which has no host callbacks or module loader.
+The app records complete sets of four tasks with the suite version, token limit, test verdicts and request metrics.
 The Git adapter accepts configured folders, avoids remote fetches and disables optional locks, external diff tools and text conversion.
 The container adapter reads local runtime inventories, published ports, resource information and bounded logs.
 Container IDs must belong to the current inventory.
@@ -39,4 +44,5 @@ History requests select the latest reading per time bucket for roughly 900 point
 Raw samples older than an hour are thinned to one per minute.
 Pruning runs during collection at five-minute intervals.
 Event detection compares successive snapshots and avoids treating a lost runtime connection as a model unload or container stop.
-No process lists, repository diffs, inference prompts or container logs are persisted.
+The database retains the latest 50 complete coding runs separately from speed benchmarks.
+No process lists, repository diffs, inference prompts, generated code or container logs are persisted.

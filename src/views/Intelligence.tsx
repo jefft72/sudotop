@@ -7,6 +7,8 @@ import type {
   Snapshot,
 } from "../types";
 import { Panel, Unavailable, NoBridge } from "../components/primitives";
+import { CodingBench } from "./CodingBench";
+import type { SuiteController } from "../bench/useCodingSuite";
 import { api } from "../lib/api";
 import { ago, fmtBytes, fmtDurationNs, fmtNum, fmtPct } from "../lib/format";
 
@@ -14,7 +16,11 @@ export default function Intelligence({
   snapshot: s,
   history,
   focus,
+  coding,
+  onFocus,
 }: {
+  coding: SuiteController;
+  onFocus: (value: string | undefined) => void;
   snapshot: Snapshot;
   history: HistorySample[];
   focus?: string;
@@ -40,6 +46,7 @@ export default function Intelligence({
   }, [s.ollama.models, modelA, modelB]);
 
   useEffect(() => {
+    if (focus === "benchmark") document.querySelector(".main")?.scrollTo(0, 0);
     if (focus === "compare" && s.ollama.reachable)
       document.getElementById("compare")?.scrollIntoView({ block: "center" });
   }, [focus, s.ollama.reachable]);
@@ -198,6 +205,22 @@ export default function Intelligence({
             alignItems: "center",
           }}
         >
+          <span className="seg">
+            <button
+              aria-pressed={focus !== "benchmark"}
+              className={focus !== "benchmark" ? "on" : ""}
+              onClick={() => onFocus(undefined)}
+            >
+              Models
+            </button>
+            <button
+              aria-pressed={focus === "benchmark"}
+              className={focus === "benchmark" ? "on" : ""}
+              onClick={() => onFocus("benchmark")}
+            >
+              Coding benchmark
+            </button>
+          </span>
           {s.ollama.reachable && (
             <span className="chip ok">{s.ollama.loaded.length} LOADED</span>
           )}
@@ -216,7 +239,9 @@ export default function Intelligence({
         </div>
       )}
 
-      {!s.ollama.reachable ? (
+      {focus === "benchmark" ? (
+        <CodingBench suite={coding} snapshot={s} busy={running} />
+      ) : !s.ollama.reachable ? (
         <Panel title="Ollama service" icon={Bot}>
           <Unavailable
             title="Ollama unreachable"
@@ -442,7 +467,11 @@ export default function Intelligence({
                 className="btn primary"
                 onClick={() => void doBenchmark()}
                 disabled={
-                  s.ollama.loaded.length > 0 || !a || running || !prompt.trim()
+                  s.ollama.loaded.length > 0 ||
+                  !a ||
+                  running ||
+                  !!coding.progress ||
+                  !prompt.trim()
                 }
               >
                 {running ? "Running..." : "Run benchmark"}
@@ -451,8 +480,8 @@ export default function Intelligence({
                 style={{ color: "var(--text2)", fontSize: 12, lineHeight: 1.5 }}
               >
                 Requires no resident models. 2,048 context tokens, 90 s timeout
-                and immediate unload requested. Only timing and token counts are
-                saved.
+                and immediate unload requested. Saves timings, counts, Mac RAM
+                and thermal readings.
               </p>
             </Panel>
             <Panel title="Benchmark history" icon={Gauge}>
@@ -471,6 +500,8 @@ export default function Intelligence({
                       <th>In / out</th>
                       <th>First token</th>
                       <th>Duration</th>
+                      <th>Peak Mac RAM</th>
+                      <th>Peak thermal</th>
                       <th>When</th>
                     </tr>
                   </thead>
@@ -491,6 +522,10 @@ export default function Intelligence({
                         <td className="num">
                           {fmtDurationNs(r.total_duration_ns)}
                         </td>
+                        <td className="num">
+                          {fmtBytes(r.resources.peak_bytes)}
+                        </td>
+                        <td>{r.resources.thermal_peak ?? "-"}</td>
                         <td className="num">{ago(r.ts)}</td>
                       </tr>
                     ))}

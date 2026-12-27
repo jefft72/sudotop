@@ -23,6 +23,7 @@ import { fmtPct } from "./lib/format";
 import type { ActivityEvent, HistorySample, Snapshot, ViewId } from "./types";
 import Overview from "./views/Overview";
 import Machine from "./views/Machine";
+import { useCodingSuite } from "./bench/useCodingSuite";
 import Intelligence from "./views/Intelligence";
 import Repositories from "./views/Repositories";
 import Containers from "./views/Containers";
@@ -140,6 +141,7 @@ export default function App() {
   const [palette, setPalette] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [clock, setClock] = useState(() => new Date());
+  const coding = useCodingSuite();
   const [warning, setWarning] = useState("");
   const pending = useRef(false);
   const range = useRef(rangeSecs);
@@ -215,11 +217,17 @@ export default function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const navigate = useCallback((v: ViewId, f?: string) => {
-    setFocusTs(undefined);
-    setView(v);
-    setFocus(f);
-  }, []);
+  const navigate = useCallback(
+    (v: ViewId, f?: string) => {
+      setFocusTs(undefined);
+      setView(v);
+      setFocus(
+        f ??
+          (v === "intelligence" && coding.progress ? "benchmark" : undefined),
+      );
+    },
+    [coding.progress],
+  );
 
   const runCommand = useCallback(
     (cmd: AppCommand) => {
@@ -249,6 +257,8 @@ export default function App() {
       return { n: runningContainers };
     if (id === "repositories" && dirtyRepos)
       return { n: dirtyRepos, hot: true };
+    if (id === "intelligence" && coding.progress)
+      return { n: coding.progress.index + 1, hot: true };
     if (id === "intelligence" && loadedModels) return { n: loadedModels };
     if (id === "processes" && snapshot.process_count)
       return { n: snapshot.process_count };
@@ -380,7 +390,13 @@ export default function App() {
             <Machine snapshot={snapshot} history={history} focus={focus} />
           )}
           {view === "intelligence" && (
-            <Intelligence snapshot={snapshot} history={history} focus={focus} />
+            <Intelligence
+              snapshot={snapshot}
+              history={history}
+              focus={focus}
+              coding={coding}
+              onFocus={setFocus}
+            />
           )}
           {view === "repositories" && <Repositories snapshot={snapshot} />}
           {view === "containers" && <Containers snapshot={snapshot} />}
@@ -425,7 +441,17 @@ export default function App() {
           <span>GPU {fmtPct(snapshot.gpu?.utilization)}</span>
           <span>{snapshot.hardware.thermal ?? "THERMAL N/A"}</span>
           <span>{snapshot.hardware.cpu_brand ?? "HARDWARE UNKNOWN"}</span>
-          <span>⌘K COMMAND</span>
+          {coding.progress ? (
+            <button
+              className="warning"
+              onClick={coding.stop}
+              disabled={coding.stopping}
+            >
+              {coding.stopping ? "Stopping…" : "Stop benchmark"}
+            </button>
+          ) : (
+            <span>⌘K COMMAND</span>
+          )}
           <span>ESC CLOSE</span>
         </span>
       </footer>

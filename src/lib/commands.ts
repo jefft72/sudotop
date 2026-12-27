@@ -72,9 +72,18 @@ export const COMMANDS: AppCommand[] = [
     view: "intelligence",
   },
   {
+    id: "ai-benchmark",
+    label: "AI BENCHMARK",
+    keywords:
+      "coding benchmark tests compare ollama javascript correctness glimmer inkling",
+    description: "Run local coding challenges and compare results",
+    view: "intelligence",
+    focus: "benchmark",
+  },
+  {
     id: "ai-compare",
     label: "AI COMPARE",
-    keywords: "compare inkling glimmer benchmark",
+    keywords: "compare inkling glimmer speed",
     description: "Intelligence - model comparison",
     view: "intelligence",
     focus: "compare",
