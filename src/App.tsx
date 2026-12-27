@@ -12,7 +12,7 @@ import {
   PanelLeftOpen,
   Server,
   Settings as SettingsIcon,
-  TerminalSquare,
+  Search,
   Zap,
 } from "lucide-react";
 import { Logomark } from "./components/primitives";
@@ -265,13 +265,15 @@ export default function App() {
 
   return (
     <div className={snapshot.settings.reduce_motion ? "app reduced" : "app"}>
-      <header className="topbar">
+      <header
+        className={hasNativeBridge() ? "topbar native" : "topbar"}
+        data-tauri-drag-region
+      >
         <div className="brand">
           <Logomark size={22} />
           <span className="brand-name">sudotop</span>
         </div>
         <div className="workspace" title={snapshot.settings.workspace_name}>
-          <TerminalSquare size={12} color="#8996A5" />{" "}
           {snapshot.settings.workspace_name}
         </div>
         <nav className="crumb" aria-label="Breadcrumb">
@@ -289,7 +291,7 @@ export default function App() {
           onClick={() => setPalette(true)}
           aria-label="Open command palette"
         >
-          <TerminalSquare size={13} /> Search commands
+          <Search size={14} /> Search commands
           <kbd>⌘K</kbd>
         </button>
         <div className="top-right">
@@ -301,7 +303,7 @@ export default function App() {
             {connected ? "Live" : hasNativeBridge() ? "Connecting" : "Preview"}
           </span>
           <button
-            className="btn sm"
+            className="rail-toggle"
             onClick={() => setCollapsed((c) => !c)}
             aria-label="Toggle navigation"
           >
@@ -323,6 +325,8 @@ export default function App() {
                 key={id}
                 className={`rail-btn ${view === id ? "active" : ""}`}
                 onClick={() => navigate(id)}
+                aria-current={view === id ? "page" : undefined}
+                aria-label={collapsed ? label : undefined}
                 title={collapsed ? label : undefined}
               >
                 <Icon size={15} />
@@ -345,7 +349,7 @@ export default function App() {
                           100
                       : null,
                   )}{" "}
-                  MEM
+                  RAM
                 </span>
               )}
             </div>
@@ -402,11 +406,11 @@ export default function App() {
       <footer className="statusbar">
         {connected ? (
           <>
-            <span className="dot ok" /> NATIVE BRIDGE
+            <span className="dot ok" /> CONNECTED
           </>
         ) : (
           <>
-            <span className="dot crit" /> PREVIEW MODE - RUN TAURI
+            <span className="dot" /> PREVIEW
           </>
         )}
         <span className="sep" />

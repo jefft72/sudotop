@@ -24,9 +24,9 @@ export const SERIES: {
   color: string;
   unit: string;
 }[] = [
-  { key: "cpu", label: "CPU", color: "#56C7F5", unit: "%" },
-  { key: "gpu", label: "GPU", color: "#FFB454", unit: "%" },
-  { key: "mem", label: "Memory", color: "#C9D3DE", unit: "%" },
+  { key: "cpu", label: "CPU", color: "#60D4FF", unit: "%" },
+  { key: "gpu", label: "GPU", color: "#FFB866", unit: "%" },
+  { key: "mem", label: "Memory", color: "#D6DBE5", unit: "%" },
   { key: "disk_r", label: "Disk read", color: "#7597BB", unit: "B/s" },
   { key: "disk_w", label: "Disk write", color: "#E08A4C", unit: "B/s" },
   { key: "net_in", label: "Net in", color: "#54D6A1", unit: "B/s" },
@@ -115,18 +115,18 @@ export function PerfChart({
     // grid: 4 horizontal
     for (let i = 0; i <= 4; i++) {
       const y = padT + (ph * i) / 4;
-      ctx.strokeStyle = i === 0 ? "#29313A" : "#1A2129";
+      ctx.strokeStyle = i === 4 ? "#2b2c31" : "#1c1d21";
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(padL, y);
       ctx.lineTo(w - padR, y);
       ctx.stroke();
-      ctx.fillStyle = "#8796a7";
+      ctx.fillStyle = "#8E929C";
       ctx.textAlign = "right";
       ctx.fillText(`${100 - i * 25}%`, padL - 7, y + 3);
     }
     if (data.length < 2) {
-      ctx.fillStyle = "#8796a7";
+      ctx.fillStyle = "#8E929C";
       ctx.textAlign = "center";
       ctx.fillText("Waiting for live samples", padL + pw / 2, padT + ph / 2);
       return;
@@ -136,16 +136,18 @@ export function PerfChart({
     const span = Math.max(1, t1 - t0);
     const X = (ts: number) => padL + ((ts - t0) / span) * pw;
     // time ticks ~6
-    ctx.fillStyle = "#8796a7";
+    ctx.fillStyle = "#8E929C";
     ctx.textAlign = "center";
     for (let i = 0; i <= 5; i++) {
       const ts = t0 + (span * i) / 5;
       const x = X(ts);
-      ctx.strokeStyle = "#1A2129";
+      ctx.strokeStyle = "#1d1e22";
+      ctx.setLineDash([2, 5]);
       ctx.beginPath();
       ctx.moveTo(x, padT);
       ctx.lineTo(x, padT + ph);
       ctx.stroke();
+      ctx.setLineDash([]);
       const stamp = new Date(ts * 1000);
       ctx.fillText(
         span < 86400
@@ -185,7 +187,7 @@ export function PerfChart({
     // focus marker
     if (focusTs && focusTs >= t0 && focusTs <= t1) {
       const x = X(focusTs);
-      ctx.strokeStyle = "#FFB454";
+      ctx.strokeStyle = "#FFB866";
       ctx.setLineDash([4, 3]);
       ctx.beginPath();
       ctx.moveTo(x, padT);
@@ -195,7 +197,9 @@ export function PerfChart({
     }
     for (const ser of active) {
       ctx.strokeStyle = ser.color;
-      ctx.lineWidth = isPct(ser.key) ? 1.6 : 1.2;
+      ctx.lineJoin = "round";
+      ctx.lineCap = "round";
+      ctx.lineWidth = isPct(ser.key) ? 1.65 : 1.25;
       ctx.beginPath();
       let started = false,
         lastTime = 0;
@@ -216,6 +220,20 @@ export function PerfChart({
         } else ctx.lineTo(x, y);
       }
       ctx.stroke();
+      // Separate the current sample from the small, hollow peak marker.
+      const latest = valOf(data[data.length - 1], ser.key);
+      if (latest !== null && Number.isFinite(latest)) {
+        const x = X(t1),
+          y = Y(ser.key, latest);
+        ctx.fillStyle = ser.color + "24";
+        ctx.beginPath();
+        ctx.arc(x, y, 6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = ser.color;
+        ctx.beginPath();
+        ctx.arc(x, y, 2.75, 0, Math.PI * 2);
+        ctx.fill();
+      }
       // peak dot
       let peak: HistorySample | null = null,
         pv = -Infinity;
@@ -226,18 +244,20 @@ export function PerfChart({
           peak = s;
         }
       }
-      if (peak && pv > 0) {
-        ctx.fillStyle = ser.color;
+      if (peak && peak.ts !== t1 && pv > 0) {
+        ctx.fillStyle = "#000";
+        ctx.lineWidth = 1.45;
         ctx.beginPath();
         ctx.arc(X(peak.ts), Y(ser.key, pv), 2.6, 0, Math.PI * 2);
         ctx.fill();
+        ctx.stroke();
       }
     }
     // crosshair
     if (hover !== null && hover >= 0 && hover < data.length) {
       const s = data[hover];
       const x = X(s.ts);
-      ctx.strokeStyle = "#3A4653";
+      ctx.strokeStyle = "#555861";
       ctx.beginPath();
       ctx.moveTo(x, padT);
       ctx.lineTo(x, padT + ph);
@@ -249,7 +269,7 @@ export function PerfChart({
         ctx.beginPath();
         ctx.arc(x, Y(ser.key, v), 3, 0, Math.PI * 2);
         ctx.fill();
-        ctx.fillStyle = "#090B0E";
+        ctx.fillStyle = "#000000";
         ctx.beginPath();
         ctx.arc(x, Y(ser.key, v), 1.2, 0, Math.PI * 2);
         ctx.fill();

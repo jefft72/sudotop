@@ -79,7 +79,11 @@ export default function Overview({
     focus: string,
     key: keyof HistorySample,
   ) => (
-    <button className="reading" onClick={() => go("machine", focus)}>
+    <button
+      className="reading"
+      data-metric={focus}
+      onClick={() => go("machine", focus)}
+    >
       <span>{label}</span>
       <strong>{value}</strong>
       <small>{detail}</small>
@@ -110,7 +114,7 @@ export default function Overview({
                 hw.thermal && hw.thermal + " thermals",
               ]
                 .filter(Boolean)
-                .join("   /   ")}
+                .join("   ·   ")}
         </span>
         {focusTs && (
           <button className="event-focus" onClick={onClearFocus}>
@@ -121,6 +125,7 @@ export default function Overview({
           {ranges.map(([sec, label]) => (
             <button
               key={sec}
+              aria-pressed={rangeSecs === sec}
               className={rangeSecs === sec ? "on" : ""}
               onClick={() => {
                 onClearFocus();
